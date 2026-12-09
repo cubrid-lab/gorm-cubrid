@@ -62,7 +62,7 @@ flowchart TD
 
 **Solution**: Add a blank import for the driver:
 ```go
-import _ "github.com/cubrid-labs/cubrid-go"
+import _ "github.com/cubrid-lab/cubrid-go"
 ```
 
 ## Type Mapping Issues
