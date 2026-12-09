@@ -74,10 +74,10 @@ go get github.com/cubrid-lab/cubrid-go@latest
 find . -name '*.go' -exec grep -l 'github.com/cubrid-labs/cubrid-go' {} + \
   | while IFS= read -r f; do sed -i 's#github.com/cubrid-labs/cubrid-go#github.com/cubrid-lab/cubrid-go#g' "$f"; done
 go mod tidy
-go mod vendor   # only if the project has a vendor/ directory
+[ -d vendor ] && go mod vendor
 ```
 
-On macOS use `sed -i ''`.
+On macOS use `sed -i ''`. Run the commands in each Go module separately: the `find` also rewrites files of nested modules (directories with their own `go.mod`), so migrate those by running the steps in their own directory and skip them in the parent.
 
 - Requesting v0.3.0 or later through the old path fails with a "module declares its path as: github.com/cubrid-lab/cubrid-go" error. Projects that stay on the old path must pin `github.com/cubrid-labs/cubrid-go@v0.2.1`; an unversioned `go get` of the old path now resolves to v0.3.0 and fails.
 - Both driver versions register the `cubrid` SQL driver name, so linking both panics at startup. If a dependency still imports the old path, upgrade it first, then check that the old driver is gone: `go mod why -m github.com/cubrid-labs/cubrid-go` should report that no package needs it, and `go list -deps ./... | grep cubrid-labs/cubrid-go` should print nothing.
