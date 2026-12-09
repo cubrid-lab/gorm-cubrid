@@ -65,6 +65,22 @@ flowchart TD
 import _ "github.com/cubrid-lab/cubrid-go"
 ```
 
+### Migrating the driver import
+
+cubrid-go v0.3.0 is the first release published as `github.com/cubrid-lab/cubrid-go`. v0.2.1 and earlier declare the module path `github.com/cubrid-labs/cubrid-go` and can only be required under it. To move to the new path:
+
+```sh
+go get github.com/cubrid-lab/cubrid-go@latest
+grep -rl 'github.com/cubrid-labs/cubrid-go' --include='*.go' . \
+  | xargs -r sed -i 's#github.com/cubrid-labs/cubrid-go#github.com/cubrid-lab/cubrid-go#g'
+go mod tidy
+```
+
+On macOS use `sed -i ''`.
+
+- Requesting v0.3.0 or later through the old path fails with a "module declares its path as: github.com/cubrid-lab/cubrid-go" error. Projects that stay on the old path must pin `github.com/cubrid-labs/cubrid-go@v0.2.1`; an unversioned `go get` of the old path now resolves to v0.3.0 and fails.
+- Both driver versions register the `cubrid` SQL driver name, so linking both panics at startup. If a dependency still imports the old path, upgrade it first, then check that the old driver is gone: `go mod why -m github.com/cubrid-labs/cubrid-go` should report that no package needs it, and `go list -deps ./... | grep cubrid-labs/cubrid-go` should print nothing.
+
 ## Type Mapping Issues
 
 ### Boolean fields stored as 0/1
