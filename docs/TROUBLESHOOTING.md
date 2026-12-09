@@ -71,9 +71,10 @@ cubrid-go v0.3.0 is the first release published as `github.com/cubrid-lab/cubrid
 
 ```sh
 go get github.com/cubrid-lab/cubrid-go@latest
-grep -rl 'github.com/cubrid-labs/cubrid-go' --include='*.go' . \
-  | xargs -r sed -i 's#github.com/cubrid-labs/cubrid-go#github.com/cubrid-lab/cubrid-go#g'
+find . -name '*.go' -exec grep -l 'github.com/cubrid-labs/cubrid-go' {} + \
+  | while IFS= read -r f; do sed -i 's#github.com/cubrid-labs/cubrid-go#github.com/cubrid-lab/cubrid-go#g' "$f"; done
 go mod tidy
+go mod vendor   # only if the project has a vendor/ directory
 ```
 
 On macOS use `sed -i ''`.
