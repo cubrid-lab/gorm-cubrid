@@ -29,7 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Driver import moved to `github.com/cubrid-lab/cubrid-go`.** cubrid-go v0.3.0
   is the first release published under the `cubrid-lab` organization; v0.2.1 and
-  earlier exist only as `github.com/cubrid-labs/cubrid-go`. The documentation
+  earlier declare the module path `github.com/cubrid-labs/cubrid-go` and can only be
+  required under it. The documentation
   and examples now use the new path. Update the blank import and the driver
   dependency:
 
@@ -40,8 +41,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   go mod tidy
   ```
 
+  On macOS use `sed -i ''`.
+
   Requesting a v0.3.0 or later cubrid-go through the old path fails with a
-  "module declares its path as github.com/cubrid-lab/cubrid-go" error.
+  "module declares its path as github.com/cubrid-lab/cubrid-go" error. Projects
+  that stay on the old path must pin `github.com/cubrid-labs/cubrid-go@v0.2.1`:
+  an unversioned `go get` of the old path now resolves to v0.3.0 and fails.
 
 ### Documentation
 - Add the CUBRID Lab brand icon to the README.
