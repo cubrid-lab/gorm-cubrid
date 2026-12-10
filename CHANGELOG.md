@@ -33,7 +33,9 @@ The curated release note is [docs/releases/v0.2.0.md](docs/releases/v0.2.0.md).
   `github.com/cubrid-lab/cubrid-go`; see
   [Migrating the driver import](docs/TROUBLESHOOTING.md#migrating-the-driver-import).
 - **GORM v1.31.2 is required.** `go.mod` requires `gorm.io/gorm` v1.31.2
-  (v0.1.0 required v1.25.10).
+  (v0.1.0 required v1.25.10)
+  ([#8](https://github.com/cubrid-lab/gorm-cubrid/issues/8),
+  [#15](https://github.com/cubrid-lab/gorm-cubrid/issues/15)).
 - **Connection errors from `gorm.Open` have a prefix.** A failing `sql.Open`
   or initial ping now returns `failed to open database connection: ...` or
   `failed to ping database: ...`, still wrapping the driver error
