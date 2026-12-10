@@ -28,8 +28,11 @@ The curated release note is [docs/releases/v0.2.0.md](docs/releases/v0.2.0.md).
   grep -rn 'cubrid-labs/gorm-cubrid' --include='*.go' --include=go.mod .
   ```
 
-  On macOS use `sed -i ''`. The last command must print nothing. The driver
-  import moved too: cubrid-go v0.3.0 is published as
+  On macOS use `sed -i ''`. The last command must print nothing. The
+  `grep | sed` also rewrites nested modules (directories with their own
+  `go.mod`), but `go get` and `go mod tidy` update only the current module:
+  run the steps in each nested module and skip those directories in the
+  parent. The driver import moved too: cubrid-go v0.3.0 is published as
   `github.com/cubrid-lab/cubrid-go`; see
   [Migrating the driver import](docs/TROUBLESHOOTING.md#migrating-the-driver-import).
 - **GORM v1.31.2 is required.** `go.mod` requires `gorm.io/gorm` v1.31.2
@@ -37,8 +40,10 @@ The curated release note is [docs/releases/v0.2.0.md](docs/releases/v0.2.0.md).
   ([#8](https://github.com/cubrid-lab/gorm-cubrid/issues/8),
   [#15](https://github.com/cubrid-lab/gorm-cubrid/issues/15)).
 - **Connection errors from `gorm.Open` have a prefix.** A failing `sql.Open`
-  or initial ping now returns `failed to open database connection: ...` or
-  `failed to ping database: ...`, still wrapping the driver error
+  or dialect ping of a `*sql.DB` pool (unless `Config.SkipPing` is true) now
+  returns `failed to open database connection: ...` or
+  `failed to ping database: ...`, still wrapping the driver error. Errors
+  from GORM's own automatic ping are not prefixed
   ([#4](https://github.com/cubrid-lab/gorm-cubrid/issues/4)).
 - **Known CUBRID failures, unchanged from v0.1.0:** `bool` fields
   ([#75](https://github.com/cubrid-lab/gorm-cubrid/issues/75)), schema
