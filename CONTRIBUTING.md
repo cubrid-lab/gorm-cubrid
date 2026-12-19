@@ -1,8 +1,33 @@
 # Contributing to gorm-cubrid
 
-For issues, use clear type-only titles (`feat:`, `bug:`, etc.) without module scope and state observable acceptance criteria. PRs and commits use the repository's Conventional Commits/CI rules. Read the [shared issue, triage, PR and commit standard](https://github.com/cubrid-lab/.github/blob/main/docs/ISSUE_PR_COMMIT_STANDARD.md).
+For issues, use clear type-only titles (`feat:`, `bug:`, etc.) without module scope and state observable acceptance criteria. PRs and commits use the repository's Conventional Commits/CI rules; the squash-merged PR title becomes the `CHANGELOG.md` entry, so do not edit `CHANGELOG.md` in a PR (see [the release process](docs/RELEASE_PROCESS.md)). Read [AGENTS.md](AGENTS.md) for this repository's review guidance.
 
 Thank you for your interest in contributing!
+
+
+## Suggest improvements and credit problem discovery
+
+You do not need to author code to make a valuable contribution. Found
+confusing documentation, a missing test, surprising behavior, an awkward
+developer experience or a possible improvement? Choose **Improvement Idea**
+from [New issue](https://github.com/cubrid-lab/gorm-cubrid/issues/new/choose).
+Describe what you noticed; a solution, exact cause, reproducible test and
+acceptance criteria are **not prerequisites for reporting**. Maintainers
+triage duplicates, risk, priority, scope and checkable implementation criteria.
+
+Use the owning repository and avoid sensitive data, private logs, and
+unreported security vulnerabilities in public issues. A new suggestion
+does not waive compatibility, security, CI or release constraints. Small
+self-contained PRs need no *extra* issue solely for process when this
+repository's existing implementation policy allows direct PRs; coordinate
+with current owners and overlapping PRs.
+
+When a community report leads to a PR, reviewers should link the source
+issue and recognize a **verified reporter as the reporter**, not the code
+author. Retain separately verified PR author/co-author credits according
+to the project's curated release-note rules. If appropriate, name the
+reporter separately (`reported by @handle`), without inventing authorship,
+mistaking bots for people, or adding mandatory attribution boilerplate.
 
 ## Requirements
 
@@ -20,6 +45,22 @@ git clone https://github.com/cubrid-lab/gorm-cubrid.git
 cd gorm-cubrid
 go mod download
 ```
+
+
+
+## Reproducible development setup
+
+Before changing code, follow [the repository-specific development setup](docs/DEVELOPMENT_SETUP.md) and [ADR 0005](docs/adr/0005-development-setup.md). Start from the committed language-native manifest and a **clean checkout**, run non-mutating local checks, and record the actual toolchain and results. Do not interpret a mock suite or missing/fully skipped integration tests as real CUBRID verification, and do not alter Go module imports, GORM API or driver dependency bounds or release tooling to work around an unverified local setup issue. The setup ADR is Proposed and awaits review.
+
+## Test-driven implementation
+
+For bug fixes or behavioral features, start from a reviewed interface/SQL/transaction design. Use the [TDD decision](docs/adr/0004-test-first-development.md): **Red** (run a new focused test and capture the genuine target failure), **Green** (smallest production change passing that test), **Refactor** (rerun related tests and final PR CI). In the PR description record the failing assertion/error **actually observed**, the passing assertion, which regressions ran, and whether real CUBRID validation ran or remains unverified. A mock-only pass cannot establish server compatibility; the exact release candidate still requires full live DB validation. No deliberate failing tests or skipped release checks may be left to satisfy the TDD process. For documentation and upstream feasibility work, describe the design/probe evidence rather than forcing an irrelevant Red test. The ADR and design contracts are proposals until reviewed and accepted.
+
+## CUBRID correctness and regression evidence
+
+For changes to GORM SQL/DDL, catalog and actual migration outcomes, read [this repository's engineering invariants](docs/ENGINEERING_INVARIANTS.md) **before** implementation and review. The requirements follow the GORM adapter and its own query/migration contracts, not another package's failure reports or test results. In the pull request, describe the behavioral invariant affected, the normal and failure cases tested, and which checks were offline, real CUBRID or independently compared with JDBC. State the exact CUBRID/runtime/driver versions and test outcomes when claiming database compatibility. **Do not mark tests as passed when they were skipped, missing or never executed.**
+
+For documentation-only or nonbehavioral changes, explain why a database run is unnecessary rather than manufacturing an integration result. The final **release candidate** still follows the repository's full live-CUBRID release gate, separate from ordinary PR path optimization. These expectations supplement, and do not weaken, the established review/CI rules.
 
 ## Running Tests
 
@@ -54,12 +95,20 @@ make fmt    # runs gofmt -w
 Follow the conventional commits style used in this repository:
 
 ```
-<type>: <short summary>
+<type>[(scope)][!]: <short summary>
 
 [optional body]
 ```
 
-Types: `feat`, `fix`, `test`, `docs`, `refactor`, `chore`
+Types: `feat`, `fix`, `perf`, `revert`, `docs`, `refactor`, `test`, `build`,
+`ci`, `style`, `chore`. Add `!` for a breaking change.
+
+PRs are squash-merged and, with the repository settings described in the
+release process, the **PR title** becomes the commit subject on `main`;
+`pr-title.yml` checks it. A PR created with GitHub's **Revert** button must be
+retitled from `Revert "..."` to `revert: ...`. Release Please uses these titles to choose
+the next version and write `CHANGELOG.md` (`fix:` patch, `feat:` minor,
+breaking change minor while 0.x). See the [release process](docs/RELEASE_PROCESS.md).
 
 Examples:
 ```
@@ -68,6 +117,19 @@ fix: correct MODIFY COLUMN syntax for nullable columns
 test: add integration test for AutoMigrate with associations
 docs: update DSN format in README
 ```
+
+## PR review outcomes
+
+Use the same decision labels for every PR, whether human-authored or AI-assisted:
+
+- **`APPROVE`** a reviewed, non-blocking change; optional suggestions can accompany approval instead of delaying it.
+- **`REQUEST_CHANGES`** for an actionable must-fix defect, with the affected code and required correction clearly identified.
+- **`COMMENT`** when asking a question or when a review is not yet decisive. The author cannot approve their own PR; never imply an AI review is an independent human approval.
+- Code approval and GitHub Actions **run approval** are separate. `action_required`, pending, failed or stale required CI checks do not permit merge, even if a code review is approved. Confirm final-head CI, resolved blocking findings, applicable independent/security/integration requirements and the maintainer's merge decision before merging.
+
+See [AGENTS.md — PR review outcomes](AGENTS.md#pr-review-outcomes-common-decision-rules). Existing repository-specific branch, release, security and required-review safeguards continue to apply.
+
+This repository also follows the CUBRID Lab [PR review standard](https://github.com/cubrid-lab/.github/blob/main/docs/PR_REVIEW_STANDARD.md): check automated review results and reply to every review comment before merging, get an independent review for library code, public API, CI/publish workflows and release notes, and never approve your own PR. Where another rule in this guide asks for less, the standard applies.
 
 ## Pull Request Review and Merge Policy
 
@@ -92,7 +154,8 @@ Before opening a PR, please verify:
 - [ ] `go vet ./...` is clean
 - [ ] `go test -race ./...` passes (all unit tests)
 - [ ] New behaviour is covered by tests
-- [ ] `CHANGELOG.md` is updated under `## [Unreleased]`
+- [ ] The PR title follows Conventional Commits; `CHANGELOG.md` is not edited
+      (Release Please generates it)
 - [ ] If adding a CUBRID-specific DDL behaviour, the reason is documented
       in a code comment (CUBRID does not always match MySQL/PostgreSQL syntax)
 
@@ -110,3 +173,54 @@ When reporting a bug, please include:
 
 See [CLAUDE.md](CLAUDE.md) for a detailed breakdown of the package architecture,
 CUBRID-specific gotchas, and overridden Migrator methods.
+
+
+## Issue handoff and development progress
+
+Use the issue and PR's actual state as evidence. Classification, authorization,
+implementation, review and completion are **different decisions**:
+
+1. **Intake / triage:** A newly filed issue starts with `status: needs triage`.
+   Check evidence or reproduction, duplicate open/closed issues and overlapping
+   PRs, repository scope, type, priority, size, dependencies, and verifiable
+   acceptance criteria. A maintainer removes the intake label only after
+   confirming the saved GitHub metadata. Do not infer priority, size, or triage
+   completion automatically from the title or an AI suggestion.
+2. **Ready:** Triage completion alone does not authorize development. Record
+   the Ready decision in the issue only when the intended outcome and non-goals are bounded, blockers
+   have been resolved, and any repository-specific product, architecture,
+   safety or compatibility decisions have been accepted. Unresolved research
+   remains investigation; blocked work records its dependency and next action.
+3. **In Progress:** Before maintainer-directed or autonomous implementation,
+   identify the actual implementer in the GitHub Assignee field, check whether
+   another open PR already owns the change, and link the implementation PR to
+   its issue. Human-led outside contributors may propose a change on an
+   unclaimed issue without prior assignment or an AI-tool-specific approval;
+   coordinate with existing assignees and follow the local contribution rules.
+4. **In Review:** A PR is in review only when its scoped change and verification
+   evidence are available. Check the required CI on the final PR head, test
+   coverage appropriate to the risk, unresolved review findings and any
+   repository-specific independent review or live-system validation. A bot
+   review or passing CI cannot replace an outstanding product/safety decision.
+5. **Done:** Record the actual disposition: a merged and validated change,
+   a completed investigation with evidence, or an explained duplicate/not-
+   planned closure. Use an issue-closing PR keyword only if merging actually
+   satisfies its acceptance criteria. A merged PR is not proof that any
+   deferred integration, fault, security or release verification has passed.
+
+**Tracking without boards:** GitHub Issues and pull requests are the only
+workflow tracker. The sole lifecycle label is `status: needs triage` for
+unreviewed intake. Once triage is completed, remove that label after checking
+the actual saved issue metadata; do not create `status: ready`, `status: in
+progress`, or other duplicate workflow labels. Record the **Ready** decision,
+remaining dependencies, and next action in the issue. For **In Progress**,
+identify the actual implementer using Assignees and add a concise start/handoff
+comment; link the working PR when it exists. **In Review** is visible from the
+linked open, non-draft PR and its actual review/check status. A **Blocked**
+issue records the blocker, responsible party, and unblock condition in a
+comment. **Done** is the issue's Closed state with the recorded validated
+outcome or explained disposition, not merely the existence of a merged PR.
+Do not configure or depend on GitHub Projects/boards. Priority measures impact,
+and size estimates effort; neither represents work-in-progress.
+This guidance introduces no new automated merge gate and does not supersede
+this repository's design, testing, security, or release requirements.

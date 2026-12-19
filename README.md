@@ -7,12 +7,12 @@
 # GORM CUBRID Driver
 
 <!-- BADGES:START -->
-[![Go Reference](https://pkg.go.dev/badge/github.com/cubrid-labs/gorm-cubrid.svg)](https://pkg.go.dev/github.com/cubrid-labs/gorm-cubrid)
-[![v0.1.0](https://img.shields.io/badge/version-v0.1.0-blue.svg)](https://github.com/cubrid-labs/gorm-cubrid/releases)
+[![Go Reference](https://pkg.go.dev/badge/github.com/cubrid-lab/gorm-cubrid.svg)](https://pkg.go.dev/github.com/cubrid-lab/gorm-cubrid)
+[![v0.1.0](https://img.shields.io/badge/version-v0.1.0-blue.svg)](https://github.com/cubrid-lab/gorm-cubrid/releases)
 [![Go 1.21+](https://img.shields.io/badge/go-1.21%2B-00ADD8.svg)](https://go.dev)
-[![ci workflow](https://github.com/cubrid-labs/gorm-cubrid/actions/workflows/ci.yml/badge.svg)](https://github.com/cubrid-labs/gorm-cubrid/actions/workflows/ci.yml)
-[![license](https://img.shields.io/github/license/cubrid-labs/gorm-cubrid)](https://github.com/cubrid-labs/gorm-cubrid/blob/main/LICENSE)
-[![GitHub stars](https://img.shields.io/github/stars/cubrid-labs/gorm-cubrid)](https://github.com/cubrid-labs/gorm-cubrid)
+[![ci workflow](https://github.com/cubrid-lab/gorm-cubrid/actions/workflows/ci.yml/badge.svg)](https://github.com/cubrid-lab/gorm-cubrid/actions/workflows/ci.yml)
+[![license](https://img.shields.io/github/license/cubrid-lab/gorm-cubrid)](https://github.com/cubrid-lab/gorm-cubrid/blob/main/LICENSE)
+[![GitHub stars](https://img.shields.io/github/stars/cubrid-lab/gorm-cubrid)](https://github.com/cubrid-lab/gorm-cubrid)
 <!-- BADGES:END -->
 
 
@@ -34,16 +34,18 @@ flowchart TD
 ## Installation
 
 ```bash
-go get github.com/cubrid-labs/gorm-cubrid
+go get github.com/cubrid-lab/gorm-cubrid
 ```
 
 The CUBRID Go SQL driver must also be installed:
 
 ```bash
-go get github.com/cubrid-labs/cubrid-go
+go get github.com/cubrid-lab/cubrid-go
 ```
 
 `cubrid-go` is a pure Go driver — no CGO or native libraries required.
+
+> **Import path change:** the gorm-cubrid module path is `github.com/cubrid-lab/gorm-cubrid` starting with the first release after v0.1.0; v0.1.0 is published as `github.com/cubrid-labs/gorm-cubrid`. The driver import path is `github.com/cubrid-lab/cubrid-go` starting with cubrid-go v0.3.0; cubrid-go v0.2.1 and earlier are published as `github.com/cubrid-labs/cubrid-go`. See the [upgrade notes](docs/releases/v0.2.0.md#upgrade-notes) and [migrating the driver import](docs/TROUBLESHOOTING.md#migrating-the-driver-import).
 
 ## Usage
 
@@ -51,9 +53,9 @@ go get github.com/cubrid-labs/cubrid-go
 package main
 
 import (
-    _ "github.com/cubrid-labs/cubrid-go" // register CUBRID SQL driver
+    _ "github.com/cubrid-lab/cubrid-go" // register CUBRID SQL driver
 
-    cubrid "github.com/cubrid-labs/gorm-cubrid"
+    cubrid "github.com/cubrid-lab/gorm-cubrid"
     "gorm.io/gorm"
 )
 
@@ -215,18 +217,21 @@ Notes:
   `INFORMATION_SCHEMA` support, available in CUBRID 11.2+.
 - `AUTO_INCREMENT` columns use CUBRID's native `AUTO_INCREMENT` attribute.
 
+## Development setup
+
+Use the [development setup guide](docs/DEVELOPMENT_SETUP.md) for the actual language-specific toolchain, clean dependency install, offline tests, **real CUBRID integration readiness** and known setup blockers. The [ADR index](docs/adr/README.md) records proposed release, architecture, TDD and setup decisions. Documentation alone is not a claim that those tests have run or that an unverified runtime/database version is supported.
+
 ## Ecosystem
 
 | Package | Description |
 |:--------|:------------|
-| [cubrid-go](https://github.com/cubrid-labs/cubrid-go) | database/sql driver + GORM dialector |
-| [gorm-cubrid](https://github.com/cubrid-labs/gorm-cubrid) | GORM dialect for CUBRID (this package) |
+| [cubrid-go](https://github.com/cubrid-lab/cubrid-go) | database/sql driver + GORM dialector |
+| [gorm-cubrid](https://github.com/cubrid-lab/gorm-cubrid) | GORM dialect for CUBRID (this package) |
 
 ## Roadmap
 
 See [`ROADMAP.md`](ROADMAP.md) for this project's direction and next milestones.
 
-For the ecosystem-wide view, see the [CUBRID Labs Ecosystem Roadmap](https://github.com/cubrid-labs/.github/blob/main/ROADMAP.md) and [Project Board](https://github.com/orgs/cubrid-labs/projects/2).
 
 ## Disclaimer
 
