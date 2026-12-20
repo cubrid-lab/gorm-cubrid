@@ -36,14 +36,30 @@ func registerPingFailDriver(t *testing.T) (name string, d *pingFailDriver) {
 	return name, d
 }
 
+// newBareHandle returns a GORM handle that has not opened any pool, so a test
+// can call Initialize on it directly. gorm.Open itself closes db.ConnPool when
+// Initialize fails, which would hide whether Initialize cleaned up (and would
+// close a caller's pool too); calling Initialize directly shows its own
+// behavior, which is what other callers of the dialector see.
+func newBareHandle(t *testing.T) *gorm.DB {
+	t.Helper()
+	name, _ := registerPingFailDriver(t)
+	db, err := gorm.Open(New(Config{DriverName: name, DSN: "unused", SkipPing: true}), &gorm.Config{})
+	if err != nil {
+		t.Fatalf("gorm.Open: %v", err)
+	}
+	return db
+}
+
 // When Initialize opens the pool itself and the ping fails, it must close
-// that pool: an application that retries gorm.Open while the server is down
-// would otherwise keep one unreleased pool per attempt.
+// that pool, so a caller that retries Initialize while the server is down does
+// not accumulate unreleased pools.
 func TestInitialize_ClosesOwnPoolWhenPingFails(t *testing.T) {
 	name, d := registerPingFailDriver(t)
-	_, err := gorm.Open(New(Config{DriverName: name, DSN: "unused"}), &gorm.Config{})
+	db := newBareHandle(t)
+	err := Dialector{Config: &Config{DriverName: name, DSN: "unused"}}.Initialize(db)
 	if err == nil {
-		t.Fatal("gorm.Open error = nil, want the ping failure")
+		t.Fatal("Initialize error = nil, want the ping failure")
 	}
 	if got := d.closed.Load(); got != 1 {
 		t.Fatalf("closed connections = %d, want 1: the pool Initialize opened was not closed", got)
@@ -59,8 +75,9 @@ func TestInitialize_LeavesCallerPoolOpenWhenPingFails(t *testing.T) {
 		t.Fatalf("sql.Open: %v", err)
 	}
 	defer func() { _ = callerDB.Close() }()
-	if _, err := gorm.Open(New(Config{Conn: callerDB}), &gorm.Config{}); err == nil {
-		t.Fatal("gorm.Open error = nil, want the ping failure")
+	db := newBareHandle(t)
+	if err := (Dialector{Config: &Config{Conn: callerDB}}).Initialize(db); err == nil {
+		t.Fatal("Initialize error = nil, want the ping failure")
 	}
 	if got := d.closed.Load(); got != 0 {
 		t.Fatalf("closed connections = %d, want 0: the caller's pool was closed", got)
