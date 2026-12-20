@@ -134,14 +134,16 @@ func (m Migrator) DropIndex(value interface{}, name string) error {
 // "ALTER TABLE t ALTER COLUMN col TYPE type" that the base migrator generates.
 func (m Migrator) AlterColumn(value interface{}, field string) error {
 	return m.RunWithValue(value, func(stmt *gorm.Statement) error {
-		if f := stmt.Schema.LookUpField(field); f != nil {
-			fileType := m.DB.Migrator().FullDataTypeOf(f)
-			return m.DB.Exec(
-				"ALTER TABLE ? MODIFY COLUMN ? ?",
-				m.CurrentTable(stmt),
-				clause.Column{Name: f.DBName},
-				fileType,
-			).Error
+		if stmt.Schema != nil {
+			if f := stmt.Schema.LookUpField(field); f != nil {
+				fileType := m.DB.Migrator().FullDataTypeOf(f)
+				return m.DB.Exec(
+					"ALTER TABLE ? MODIFY COLUMN ? ?",
+					m.CurrentTable(stmt),
+					clause.Column{Name: f.DBName},
+					fileType,
+				).Error
+			}
 		}
 		return fmt.Errorf("failed to look up field with name: %s", field)
 	})
