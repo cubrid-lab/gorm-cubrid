@@ -59,3 +59,20 @@ func TestLockingClause(t *testing.T) {
 		}
 	}
 }
+
+// GORM builds a subquery on a separate handle and keeps its SQL but not its
+// error. The rejected lock must stay in that SQL, so the server rejects the
+// outer query instead of running it without the lock.
+func TestRejectedSubqueryLockIsNotDropped(t *testing.T) {
+	db, err := gorm.Open(New(Config{Conn: lockPool{}, SkipPing: true}),
+		&gorm.Config{DryRun: true, Logger: logger.Default.LogMode(logger.Silent)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sub := db.Model(&lockRow{}).Select("id").Clauses(clause.Locking{Strength: clause.LockingStrengthShare})
+	var rows []lockRow
+	tx := db.Where("id IN (?)", sub).Find(&rows)
+	if sql := tx.Statement.SQL.String(); !strings.Contains(sql, "FOR SHARE") {
+		t.Fatalf("the lock was dropped from the outer query: %q", sql)
+	}
+}

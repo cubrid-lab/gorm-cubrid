@@ -212,7 +212,10 @@ Notes:
 ## Locking reads
 
 Only `FOR UPDATE` and `FOR UPDATE OF <table>` are supported. `FOR SHARE`,
-`NOWAIT`, `SKIP LOCKED` and other forms return an error.
+`NOWAIT`, `SKIP LOCKED` and other forms return an error. In a subquery GORM does
+not carry that error to the outer query; the clause stays in the SQL, so the
+server rejects it. `Row()` panics on a rejected clause (GORM returns no row);
+use `Rows()` to receive the error.
 
 ## Notes
 
