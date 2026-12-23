@@ -125,3 +125,29 @@ func TestAssociationSaveOfSeveralParents(t *testing.T) {
 		t.Fatalf("pets = %v, want %s", got, want)
 	}
 }
+
+type stamped struct {
+	ID        int `gorm:"primaryKey;autoIncrement"`
+	Name      string
+	UpdatedAt time.Time
+}
+
+// Every row of a saved slice gets a fresh UpdatedAt, not only the first.
+func TestSaveSliceUpdatesEveryTimestamp(t *testing.T) {
+	db := open(t)
+	table := fmt.Sprintf("gorm_stamp_%d", time.Now().UnixNano())
+	if err := db.Table(table).AutoMigrate(&stamped{}); err != nil {
+		t.Fatalf("AutoMigrate: %v", err)
+	}
+	t.Cleanup(func() { db.Exec("DROP TABLE `" + table + "`") })
+	old := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
+	rows := []stamped{{ID: 1, Name: "a", UpdatedAt: old}, {ID: 2, Name: "b", UpdatedAt: old}}
+	if err := db.Table(table).Save(&rows).Error; err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	for _, row := range rows {
+		if row.UpdatedAt.Year() == old.Year() {
+			t.Errorf("row %d keeps the stale UpdatedAt", row.ID)
+		}
+	}
+}

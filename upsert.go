@@ -162,10 +162,15 @@ func createRowByRow(create func(*gorm.DB)) func(*gorm.DB) {
 				return
 			}
 			var total int64
+			// GORM consumes this setting while building a row's values.
+			track, tracked := stmt.Settings.Load("gorm:update_track_time")
 			for i := 0; i < rows.Len() && db.Error == nil; i++ {
 				stmt.SQL.Reset()
 				stmt.Vars = nil
 				delete(stmt.Clauses, "VALUES")
+				if tracked {
+					stmt.Settings.Store("gorm:update_track_time", track)
+				}
 				// UpdateAll is expanded in place for the row it was built for.
 				stmt.Clauses["ON CONFLICT"] = conflict
 				stmt.ReflectValue = reflect.Indirect(rows.Index(i))
