@@ -209,6 +209,17 @@ Notes:
 - This works because CUBRID supports `DATETIME` columns and `WHERE ... IS NULL` filters used by GORM soft delete.
 - Soft delete in GORM is application-level behavior (query/update conventions), not a database-native soft-delete feature.
 
+## Upserts
+
+`clause.OnConflict` is rendered as CUBRID's `ON DUPLICATE KEY UPDATE`.
+
+- CUBRID applies it on a clash with **any** unique key, so only the primary key
+  is accepted as a conflict target. Other targets, `OnConstraint` and `Where`
+  return an error.
+- CUBRID has no `VALUES(column)`, so a batch upsert is only possible when the
+  updated columns have the same value in every row. Otherwise upsert the rows
+  one at a time.
+
 ## Notes
 
 - CUBRID does not support **unsigned** integer types. `uint` fields are mapped
