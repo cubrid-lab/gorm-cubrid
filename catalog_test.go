@@ -196,3 +196,33 @@ func TestColumnTypesReadsShowColumns(t *testing.T) {
 		t.Errorf("price: decimal size %d,%d", p, s)
 	}
 }
+
+// A column covered only by a unique index reads as unique. There is no
+// constraint to drop then, and dropping one would fail on the server.
+func TestMigrateColumnUniqueKeepsUniqueIndex(t *testing.T) {
+	db, fake := openCatalogFake(t, func(q string) ([]string, [][]driver.Value, error) {
+		if strings.HasPrefix(q, "SHOW COLUMNS") {
+			return []string{"Field", "Type", "Null", "Key", "Default", "Extra"},
+				[][]driver.Value{{"username", "VARCHAR(100)", "YES", "UNI", nil, ""}}, nil
+		}
+		return []string{"c"}, [][]driver.Value{{int64(0)}}, nil
+	})
+	cols, err := db.Migrator().ColumnTypes(&catalogUser{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cols[0].Name() != "UserName" {
+		t.Errorf("column name = %q, want the model's spelling", cols[0].Name())
+	}
+	stmt := &gorm.Statement{DB: db}
+	if err := stmt.Parse(&catalogUser{}); err != nil {
+		t.Fatal(err)
+	}
+	// The fake rejects every Exec, so a DROP CONSTRAINT would fail here.
+	if err := db.Migrator().(Migrator).MigrateColumnUnique(&catalogUser{}, stmt.Schema.LookUpField("Name"), cols[0]); err != nil {
+		t.Fatal(err)
+	}
+	if len(fake.queries) != 2 {
+		t.Errorf("queries = %v", fake.queries)
+	}
+}

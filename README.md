@@ -224,8 +224,8 @@ use `Rows()` to receive the error.
 - Schema introspection (`HasTable`, `HasColumn`, `ColumnTypes`, etc.) reads the
   CUBRID catalog (`db_class`, `db_attribute`, `db_index`) and `SHOW COLUMNS`,
   limited to the current user's tables (or the owner named as `owner.table`),
-  and requires CUBRID 11.2+. A failed lookup is logged and set on the
-  migrator's `db.Error`.
+  and requires CUBRID 11.2+. A failed lookup is logged; the `Has*`
+  method still returns `false`.
 - `AUTO_INCREMENT` columns use CUBRID's native `AUTO_INCREMENT` attribute.
 
 ## Development setup

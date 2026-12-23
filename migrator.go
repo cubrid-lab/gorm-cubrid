@@ -10,6 +10,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 	"gorm.io/gorm/migrator"
+	"gorm.io/gorm/schema"
 )
 
 // Migrator implements gorm.Migrator for CUBRID databases.
@@ -109,6 +110,27 @@ func (m Migrator) HasConstraint(value interface{}, name string) bool {
 		return err
 	}))
 	return found
+}
+
+// MigrateColumnUnique adds or drops the unique constraint of a column tagged
+// `unique`. SHOW COLUMNS also reports a column as unique when only a unique
+// index covers it, so a constraint is dropped only if it actually exists.
+func (m Migrator) MigrateColumnUnique(value interface{}, field *schema.Field, columnType gorm.ColumnType) error {
+	unique, ok := columnType.Unique()
+	if !ok || field.PrimaryKey || unique == field.Unique {
+		return nil
+	}
+	return m.RunWithValue(value, func(stmt *gorm.Statement) error {
+		name := m.DB.NamingStrategy.UniqueName(stmt.Table, field.DBName)
+		exists := m.DB.Migrator().HasConstraint(value, name)
+		switch {
+		case unique && exists:
+			return m.DB.Migrator().DropConstraint(value, name)
+		case !unique && !exists:
+			return m.DB.Migrator().CreateConstraint(value, name)
+		}
+		return nil
+	})
 }
 
 // GetTypeAliases lists the type names DataTypeOf may use for a type that
@@ -225,6 +247,16 @@ func (m Migrator) ColumnTypes(value interface{}) (columnTypes []gorm.ColumnType,
 			ct, scanErr := scanColumnType(rows)
 			if scanErr != nil {
 				return scanErr
+			}
+			// CUBRID folds names to lower case, while GORM compares them
+			// with the model's column names exactly.
+			if stmt.Schema != nil {
+				for _, dbName := range stmt.Schema.DBNames {
+					if strings.EqualFold(dbName, ct.NameValue.String) {
+						ct.NameValue.String = dbName
+						break
+					}
+				}
 			}
 			columnTypes = append(columnTypes, ct)
 		}

@@ -1,6 +1,7 @@
 package cubrid
 
 import (
+	"database/sql"
 	"strings"
 	"testing"
 
@@ -99,7 +100,7 @@ func TestDataTypeOf(t *testing.T) {
 		// Float
 		{"float32", &schema.Field{DataType: schema.Float, Size: 32}, "float"},
 		{"float64", &schema.Field{DataType: schema.Float, Size: 64}, "double"},
-		{"numeric", &schema.Field{DataType: schema.Float, Precision: 10, Scale: 2}, "numeric(10, 2)"},
+		{"numeric", &schema.Field{DataType: schema.Float, Precision: 10, Scale: 2}, "numeric(10,2)"},
 
 		// String
 		{"string_default", &schema.Field{DataType: schema.String}, "varchar(256)"},
