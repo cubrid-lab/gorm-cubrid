@@ -128,3 +128,85 @@ func isPrimaryKey(stmt *gorm.Statement, columns []clause.Column) bool {
 	}
 	return true
 }
+
+// createRowByRow wraps GORM's create callback for upserts into structs, which
+// are sent one row per statement:
+//   - CUBRID cannot refer to the row being inserted, so rows that differ in an
+//     updated column, such as children of different parents in an association
+//     save, cannot share one ON DUPLICATE KEY UPDATE.
+//   - A duplicate consumes a generated ID that no row gets, and it is visible
+//     only per statement: CUBRID reports 2 affected rows for it.
+//
+// GORM's default transaction keeps the rows atomic.
+func createRowByRow(create func(*gorm.DB)) func(*gorm.DB) {
+	return func(db *gorm.DB) {
+		stmt := db.Statement
+		conflict, upsert := stmt.Clauses["ON CONFLICT"]
+		if !upsert || db.Error != nil || db.DryRun || stmt.Schema == nil || stmt.SQL.Len() > 0 {
+			create(db)
+			return
+		}
+		switch stmt.Dest.(type) {
+		case map[string]interface{}, *map[string]interface{}, []map[string]interface{}, *[]map[string]interface{}:
+			create(db)
+			return
+		}
+
+		rows := stmt.ReflectValue
+		switch rows.Kind() {
+		case reflect.Struct:
+			createRow(db, create, conflict)
+		case reflect.Slice, reflect.Array:
+			if rows.Len() == 0 {
+				create(db)
+				return
+			}
+			var total int64
+			for i := 0; i < rows.Len() && db.Error == nil; i++ {
+				stmt.SQL.Reset()
+				stmt.Vars = nil
+				delete(stmt.Clauses, "VALUES")
+				// UpdateAll is expanded in place for the row it was built for.
+				stmt.Clauses["ON CONFLICT"] = conflict
+				stmt.ReflectValue = reflect.Indirect(rows.Index(i))
+				createRow(db, create, conflict)
+				total += db.RowsAffected
+			}
+			stmt.ReflectValue = rows
+			db.RowsAffected = total
+			if stmt.Result != nil {
+				stmt.Result.RowsAffected = total
+			}
+		default:
+			create(db)
+		}
+	}
+}
+
+// createRow creates the struct in stmt.ReflectValue and, for a duplicate,
+// takes back the ID GORM filled in: it belongs to no row.
+func createRow(db *gorm.DB, create func(*gorm.DB), conflict clause.Clause) {
+	stmt := db.Statement
+	row := stmt.ReflectValue
+	key := stmt.Schema.PrioritizedPrimaryField
+	generated := false
+	if key != nil && key.HasDefaultValue && row.Kind() == reflect.Struct {
+		_, generated = key.ValueOf(stmt.Context, row)
+	}
+
+	create(db)
+
+	const duplicate = 2
+	if db.Error != nil || db.RowsAffected != duplicate {
+		return
+	}
+	if generated {
+		_ = db.AddError(key.Set(stmt.Context, row, reflect.Zero(key.FieldType).Interface()))
+	}
+	if onConflict, ok := conflict.Expression.(clause.OnConflict); ok && onConflict.DoNothing {
+		db.RowsAffected = 0
+		if stmt.Result != nil {
+			stmt.Result.RowsAffected = 0
+		}
+	}
+}

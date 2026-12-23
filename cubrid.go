@@ -107,10 +107,23 @@ func (dialector Dialector) Initialize(db *gorm.DB) (err error) {
 	if _, ok := db.ClauseBuilders["ON CONFLICT"]; !ok {
 		db.ClauseBuilders["ON CONFLICT"] = buildOnConflictClause
 	}
+	if _, ok := db.ClauseBuilders["FOR"]; !ok {
+		db.ClauseBuilders["FOR"] = buildLockingClause
+	}
+	if err = db.Callback().Create().Replace("gorm:create", createRowByRow(callbacks.Create(&callbacks.Config{}))); err != nil {
+		return fmt.Errorf("cubrid: register create callback: %w", err)
+	}
 
 	if !dialector.SkipPing {
 		if sqlDB, ok := db.ConnPool.(*sql.DB); ok {
 			if err = sqlDB.Ping(); err != nil {
+				// A pool this call opened is released here, so an application
+				// that retries gorm.Open while the server is down does not
+				// accumulate unreleased pools. A pool the caller supplied
+				// through Config.Conn belongs to the caller and stays open.
+				if dialector.Conn == nil {
+					_ = sqlDB.Close()
+				}
 				return fmt.Errorf("failed to ping database: %w", err)
 			}
 		}

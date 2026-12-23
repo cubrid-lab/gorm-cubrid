@@ -220,6 +220,19 @@ Notes:
   updated columns have the same value in every row. Otherwise upsert the rows
   one at a time.
 
+## Locking reads
+
+Only `FOR UPDATE` and `FOR UPDATE OF <table>` are supported. `FOR SHARE`,
+`NOWAIT`, `SKIP LOCKED` and other forms return an error. In a subquery GORM does
+not carry that error to the outer query; the clause stays in the SQL, so the
+server rejects it. `Row()` panics on a rejected clause (GORM returns no row);
+use `Rows()` to receive the error.
+
+Upserts of structs are sent one row per statement, so a batch or an association
+save costs one round trip per row. With `SkipDefaultTransaction`, a failing row
+leaves the earlier ones written. A row that turns out to be a duplicate keeps a
+zero primary key.
+
 ## Notes
 
 - CUBRID does not support **unsigned** integer types. `uint` fields are mapped
