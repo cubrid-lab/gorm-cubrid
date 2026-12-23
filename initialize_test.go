@@ -44,7 +44,7 @@ func registerPingFailDriver(t *testing.T) (name string, d *pingFailDriver) {
 func newBareHandle(t *testing.T) *gorm.DB {
 	t.Helper()
 	name, _ := registerPingFailDriver(t)
-	db, err := gorm.Open(New(Config{DriverName: name, DSN: "unused", SkipPing: true}), &gorm.Config{})
+	db, err := gorm.Open(New(Config{DriverName: name, DSN: "unused", SkipPing: true}), &gorm.Config{DisableAutomaticPing: true})
 	if err != nil {
 		t.Fatalf("gorm.Open: %v", err)
 	}
