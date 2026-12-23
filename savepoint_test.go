@@ -3,6 +3,7 @@ package cubrid
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"testing"
 
 	"gorm.io/gorm"
@@ -14,7 +15,7 @@ type savepointPool struct{ statements []string }
 func (p *savepointPool) PrepareContext(context.Context, string) (*sql.Stmt, error) { return nil, nil }
 func (p *savepointPool) ExecContext(_ context.Context, q string, _ ...interface{}) (sql.Result, error) {
 	p.statements = append(p.statements, q)
-	return nil, nil
+	return driver.RowsAffected(0), nil
 }
 func (p *savepointPool) QueryContext(context.Context, string, ...interface{}) (*sql.Rows, error) {
 	return nil, nil
