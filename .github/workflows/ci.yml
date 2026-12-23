@@ -52,6 +52,7 @@ jobs:
   integration:
     name: Integration Tests (CUBRID 11.4)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     services:
       cubrid:
@@ -98,7 +99,7 @@ jobs:
         run: |
           # The service health check only proves csql works inside the container.
           for _ in $(seq 1 30); do
-            go test -tags integration -count=1 -run '^TestQueryReachesServer$' . >/dev/null 2>&1 && exit 0
+            go test -timeout 30s -tags integration -count=1 -run '^TestQueryReachesServer$' . >/dev/null 2>&1 && exit 0
             sleep 4
           done
           echo "::error::CUBRID broker never answered a driver query"
@@ -109,7 +110,7 @@ jobs:
         run: |
           set -euo pipefail
           status=0
-          go test -tags integration -race -count=1 -json ./... > integration.json || status=$?
+          go test -timeout 5m -tags integration -race -count=1 -json ./... > integration.json || status=$?
           jq -r 'select(.Action=="output") | .Output' integration.json
           count() { jq -s "[.[] | select(.Action==\"$1\" and .Test != null)] | length" integration.json; }
           passed="$(count pass)"

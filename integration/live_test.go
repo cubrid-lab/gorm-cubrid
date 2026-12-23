@@ -73,12 +73,13 @@ func TestAutoMigrateCreatesColumns(t *testing.T) {
 	db := open(t)
 	table := newTable(t, db)
 	var columns []string
-	err := db.Raw("SELECT attr_name FROM db_attribute WHERE class_name = ? ORDER BY def_order", table).
-		Scan(&columns).Error
+	err := db.Raw("SELECT attr_name || ' ' || data_type || "+
+		"CASE WHEN data_type = 'STRING' THEN '(' || CAST(prec AS VARCHAR) || ')' ELSE '' END "+
+		"FROM db_attribute WHERE class_name = ? ORDER BY def_order", table).Scan(&columns).Error
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := "[id name age]"; fmt.Sprint(columns) != want {
+	if want := "[id BIGINT name STRING(64) age BIGINT]"; fmt.Sprint(columns) != want {
 		t.Fatalf("columns = %v, want %s", columns, want)
 	}
 }
