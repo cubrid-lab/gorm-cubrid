@@ -77,7 +77,8 @@ func TestUpsert(t *testing.T) {
 }
 
 type vOwner struct {
-	ID   int `gorm:"primaryKey;autoIncrement"`
+	ID   int    `gorm:"primaryKey;autoIncrement"`
+	Name string `gorm:"size:32"`
 	Pets []vPet
 }
 
@@ -97,9 +98,19 @@ func TestAssociationSaveOfSeveralParents(t *testing.T) {
 		t.Fatalf("AutoMigrate: %v", err)
 	}
 	t.Cleanup(drop)
-	owners := []vOwner{{Pets: []vPet{{Name: "a"}, {Name: "b"}}}, {Pets: []vPet{{Name: "c"}}}}
+	owners := []vOwner{
+		{Name: "first", Pets: []vPet{{Name: "a"}, {Name: "b"}}},
+		{Name: "second", Pets: []vPet{{Name: "c"}}},
+	}
 	if err := db.Create(&owners).Error; err != nil {
 		t.Fatalf("Create: %v", err)
+	}
+	var ids []int
+	if err := db.Model(&vOwner{}).Order("name").Pluck("id", &ids).Error; err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprint(ids) != fmt.Sprint([]int{owners[0].ID, owners[1].ID}) {
+		t.Fatalf("owner ids in the table %v, in the structs %d and %d", ids, owners[0].ID, owners[1].ID)
 	}
 	owners[0].Pets[0].Name = "renamed"
 	if err := db.Session(&gorm.Session{FullSaveAssociations: true}).Save(&owners).Error; err != nil {
