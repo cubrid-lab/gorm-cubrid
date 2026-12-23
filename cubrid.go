@@ -107,6 +107,9 @@ func (dialector Dialector) Initialize(db *gorm.DB) (err error) {
 	if _, ok := db.ClauseBuilders["ON CONFLICT"]; !ok {
 		db.ClauseBuilders["ON CONFLICT"] = buildOnConflictClause
 	}
+	if _, ok := db.ClauseBuilders["FOR"]; !ok {
+		db.ClauseBuilders["FOR"] = buildLockingClause
+	}
 
 	if !dialector.SkipPing {
 		if sqlDB, ok := db.ConnPool.(*sql.DB); ok {
