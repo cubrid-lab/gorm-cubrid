@@ -125,6 +125,11 @@ func (dialector Dialector) Initialize(db *gorm.DB) (err error) {
 		return fmt.Errorf("cubrid: register create callback: %w", err)
 	}
 
+	// Runs before GORM deletes associations, so a refused delete changes nothing.
+	if err = db.Callback().Delete().Before("gorm:delete_before_associations").Register("cubrid:check_limited_delete", checkLimitedDelete); err != nil {
+		return fmt.Errorf("cubrid: register delete callback: %w", err)
+	}
+
 	if !dialector.SkipPing {
 		if sqlDB, ok := db.ConnPool.(*sql.DB); ok {
 			if err = sqlDB.Ping(); err != nil {
@@ -142,6 +147,35 @@ func (dialector Dialector) Initialize(db *gorm.DB) (err error) {
 	return nil
 }
 
+// checkLimitedDelete refuses two deletes whose limit cannot be honored:
+//   - with an order: CUBRID has no DELETE ... ORDER BY, so the server would
+//     pick the rows. A soft delete is an UPDATE, which accepts both. Without a
+//     limit the order changes nothing and is left out.
+//   - with selected associations: GORM deletes those of every given parent
+//     before it deletes the limited number of parents.
+func checkLimitedDelete(db *gorm.DB) {
+	stmt := db.Statement
+	limit, ok := stmt.Clauses["LIMIT"].Expression.(clause.Limit)
+	if !ok || limit.Limit == nil || *limit.Limit < 0 || db.Error != nil {
+		return
+	}
+	softDelete := stmt.Schema != nil && len(stmt.Schema.DeleteClauses) > 0 && !stmt.Unscoped
+	if _, ordered := stmt.Clauses["ORDER BY"]; ordered && !softDelete {
+		_ = db.AddError(errors.New("cubrid: DELETE does not support ORDER BY with LIMIT; select the keys first and delete by key"))
+		return
+	}
+	if stmt.Schema == nil {
+		return
+	}
+	selected, _ := stmt.SelectAndOmitColumns(true, false)
+	for name := range stmt.Schema.Relationships.Relations {
+		if selected[name] {
+			_ = db.AddError(fmt.Errorf("cubrid: cannot delete association %q together with LIMIT; select the keys first and delete by key", name))
+			return
+		}
+	}
+}
+
 // buildLimitClause renders GORM's LIMIT clause. CUBRID rejects a bare
 // OFFSET, so an offset without a usable limit gets the largest row count
 // whose sum with the offset still fits in a signed BIGINT. Every other case
@@ -149,18 +183,7 @@ func (dialector Dialector) Initialize(db *gorm.DB) (err error) {
 // itself still runs first, as in GORM.
 // Only the LIMIT expression is replaced, so the clause's Before, AfterName
 // and After expressions still render through clause.Clause.Build.
-//
-// CUBRID has no DELETE ... ORDER BY. Without a limit the order changes
-// nothing and is left out, but with one it decides which rows go, so that
-// combination is an error instead of a DELETE of arbitrary rows.
 func buildLimitClause(c clause.Clause, builder clause.Builder) {
-	if stmt, ok := builder.(*gorm.Statement); ok {
-		_, isDelete := stmt.Clauses["DELETE"]
-		_, isOrdered := stmt.Clauses["ORDER BY"]
-		if isDelete && isOrdered {
-			_ = stmt.AddError(errors.New("cubrid: DELETE does not support ORDER BY with LIMIT; select the keys first and delete by key"))
-		}
-	}
 	if limit, ok := c.Expression.(clause.Limit); ok && c.Builder == nil &&
 		limit.Offset > 0 && (limit.Limit == nil || *limit.Limit < 0) {
 		c.Expression = offsetOnlyLimit{offset: limit.Offset}

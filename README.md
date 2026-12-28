@@ -214,7 +214,9 @@ Notes:
 
 `Limit` and `Order` apply to `UPDATE`, including soft deletes. `DELETE` accepts
 `Limit` only: CUBRID has no `DELETE ... ORDER BY`, so `Order` with `Limit`
-returns an error and deletes nothing. `Offset` is rejected by the server for
+returns an error and deletes nothing. So does `Limit` on a delete that also
+selects associations, because GORM would delete the associations of every given
+row. `Offset` is rejected by the server for
 both.
 
 ## Upserts

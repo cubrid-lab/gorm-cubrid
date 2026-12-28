@@ -1,16 +1,36 @@
 package cubrid
 
 import (
+	"context"
+	"database/sql"
 	"strings"
 	"testing"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 	"gorm.io/gorm/logger"
 )
 
 type limitedRow struct {
 	ID   int
 	Name string
+}
+
+type limitedChild struct {
+	ID              int
+	LimitedParentID int
+}
+
+type limitedParent struct {
+	ID       int
+	Name     string
+	Children []limitedChild
+}
+
+type limitedSoftParent struct {
+	ID        int
+	DeletedAt gorm.DeletedAt
+	Children  []limitedChild `gorm:"foreignKey:LimitedParentID"`
 }
 
 type limitedSoftRow struct {
@@ -40,6 +60,8 @@ func TestLimitAndOrderOnUpdateAndDelete(t *testing.T) {
 			"UPDATE `limited_rows` SET `name`=? WHERE name = ?"},
 		"delete limit": {where().Limit(1).Delete(&limitedRow{}),
 			"DELETE FROM `limited_rows` WHERE name = ? LIMIT ?"},
+		"delete order and canceled limit": {where().Order("id").Limit(1).Limit(-1).Delete(&limitedRow{}),
+			"DELETE FROM `limited_rows` WHERE name = ?"},
 		"delete order without limit": {where().Order("id").Delete(&limitedRow{}),
 			"DELETE FROM `limited_rows` WHERE name = ?"},
 	} {
@@ -55,8 +77,54 @@ func TestLimitAndOrderOnUpdateAndDelete(t *testing.T) {
 	if got := soft.Statement.SQL.String(); soft.Error != nil || !strings.HasSuffix(got, "ORDER BY id LIMIT ?") {
 		t.Errorf("soft delete: got %q, error %v", got, soft.Error)
 	}
+}
 
-	if err := where().Order("id").Limit(1).Delete(&limitedRow{}).Error; err == nil || !strings.Contains(err.Error(), "cubrid: DELETE") {
-		t.Errorf("ordered delete with a limit: expected an unsupported error, got %v", err)
+type countingPool struct {
+	lockPool
+	sent []string
+}
+
+func (p *countingPool) ExecContext(_ context.Context, query string, _ ...interface{}) (sql.Result, error) {
+	p.sent = append(p.sent, query)
+	return driverResult{}, nil
+}
+
+type driverResult struct{}
+
+func (driverResult) LastInsertId() (int64, error) { return 0, nil }
+func (driverResult) RowsAffected() (int64, error) { return 1, nil }
+
+// A limited delete that cannot be honored must send nothing at all, not even
+// the deletes of its associations, whoever builds the LIMIT clause.
+func TestRefusedLimitedDeleteSendsNothing(t *testing.T) {
+	plain := func(c clause.Clause, builder clause.Builder) { c.Build(builder) }
+	for builder, builders := range map[string]map[string]clause.ClauseBuilder{
+		"default builder":  nil,
+		"caller's builder": {"LIMIT": plain},
+	} {
+		pool := &countingPool{}
+		db, err := gorm.Open(New(Config{Conn: pool, SkipPing: true}), &gorm.Config{
+			SkipDefaultTransaction: true, ClauseBuilders: builders, Logger: logger.Default.LogMode(logger.Silent)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, tx := range map[string]*gorm.DB{
+			"order":                    db.Order("id").Limit(1).Delete(&limitedRow{ID: 1}),
+			"order, soft row unscoped": db.Unscoped().Order("id").Limit(1).Delete(&limitedSoftRow{ID: 1}),
+			"order and association":    db.Select("Children").Order("id").Limit(1).Delete(&limitedParent{ID: 1}),
+			"association":              db.Select("Children").Limit(1).Delete(&[]limitedParent{{ID: 1}, {ID: 2}}),
+			"all associations":         db.Select(clause.Associations).Limit(1).Delete(&[]limitedParent{{ID: 1}, {ID: 2}}),
+			"association, soft parent": db.Select("Children").Limit(1).Delete(&[]limitedSoftParent{{ID: 1}, {ID: 2}}),
+		} {
+			if tx.Error == nil || !strings.HasPrefix(tx.Error.Error(), "cubrid: ") {
+				t.Errorf("%s, %s: expected an error, got %v", builder, name, tx.Error)
+			}
+		}
+		if len(pool.sent) != 0 {
+			t.Errorf("%s: refused deletes sent %q", builder, pool.sent)
+		}
+		if err := db.Select("Children").Delete(&limitedParent{ID: 1}).Error; err != nil || len(pool.sent) != 2 {
+			t.Errorf("%s: delete with an association and no limit: error %v, sent %q", builder, err, pool.sent)
+		}
 	}
 }
