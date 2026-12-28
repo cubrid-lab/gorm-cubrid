@@ -68,6 +68,11 @@ class ReleaseNotesQualityTests(unittest.TestCase):
                             "v1.2.0 commits](https://github.com/cubrid-lab/example/commits/v1.2.0)")
         self.assertEqual([], self.check(body))
 
+    def test_link_to_the_old_organization_is_stale(self):
+        body = GOOD.replace("without changing", "after the move from github.com/cubrid-labs/gorm-cubrid without changing")
+        self.assertTrue(any("stale organization link" in x for x in self.check(body)))
+        self.assertEqual([], self.check(body.replace("github.com/cubrid-labs", "cubrid-labs")))
+
     def test_wrong_heading(self):
         self.assertTrue(any("heading" in x for x in self.check(GOOD, "v1.3.0")))
 
