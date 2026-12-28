@@ -35,8 +35,11 @@ func TestAutoMigrateRollsBackWithTransaction(t *testing.T) {
 	if !errors.Is(err, stop) {
 		t.Fatalf("Transaction: %v", err)
 	}
-	if db.Migrator().HasTable(created) {
-		t.Error("the table survived the rollback")
+	// Not HasTable: it also returns false when the lookup fails.
+	var tables int64
+	lookup := db.Raw("SELECT count(*) FROM db_class WHERE class_name = ?", created).Scan(&tables)
+	if lookup.Error != nil || tables != 0 {
+		t.Errorf("tables left after the rollback: %d, %v; want 0", tables, lookup.Error)
 	}
 	var rows int64
 	if err := db.Table(existing).Count(&rows).Error; err != nil || rows != 0 {

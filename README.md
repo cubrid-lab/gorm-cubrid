@@ -188,7 +188,7 @@ Best practices and CUBRID-specific notes:
 
 - Give every `bool` field `gorm:"type:smallint"`. CUBRID has no `BOOLEAN` column type, and the default mapping is rejected (see [known limitations](#known-limitations)).
 - CUBRID has a native `JSON` type. A `string` field with `gorm:"type:json"` creates a `JSON` column and reads the document back as text. gorm-cubrid adds no JSON query helpers; use raw SQL such as `JSON_EXTRACT`.
-- CUBRID runs DDL inside the current transaction. A new table that `AutoMigrate` creates inside `db.Transaction` is gone after a rollback. Outside a transaction each statement commits by itself, so a migration that fails midway leaves its earlier statements in place. Only `CREATE TABLE` has a rollback test here.
+- CUBRID runs DDL inside the current transaction. A new table that `AutoMigrate` creates inside `db.Transaction` is gone after a rollback. Outside a transaction, and with the default `autocommit=true`, each statement commits by itself, so a migration that fails midway leaves its earlier statements in place. Only `CREATE TABLE` has a rollback test here.
 - Keep index definitions explicit (`gorm:"index"`, `gorm:"uniqueIndex"`) and review generated indexes for large tables before production rollout.
 - `AutoMigrate` handles table creation and additive changes well, but complex column type changes and some `ALTER TABLE` patterns may require manual SQL.
 - For production-critical systems, prefer versioned/manual migration files (or a dedicated migration tool) for deterministic review and rollback planning.
@@ -252,7 +252,7 @@ zero primary key.
 ## Notes
 
 - CUBRID does not support **unsigned** integer types. `uint` fields are mapped
-  to signed types of the same width (see [known limitations](#known-limitations)).
+  to signed types of the same width, and plain `uint` always to `BIGINT` (see [known limitations](#known-limitations)).
 - Schema introspection (`HasTable`, `HasColumn`, `ColumnTypes`, etc.) reads the
   CUBRID catalog (`db_class`, `db_attribute`, `db_index`) and `SHOW COLUMNS`,
   limited to the current user's tables (or the owner named as `owner.table`).

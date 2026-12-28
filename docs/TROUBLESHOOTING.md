@@ -131,7 +131,7 @@ CUBRID does not support `UNSIGNED` integer types. All `uint` fields in Go models
 
 ### A failed migration leaves some changes behind
 
-**Cause**: `AutoMigrate` sends several statements. Outside a transaction each one commits by itself.
+**Cause**: `AutoMigrate` sends several statements. Outside a transaction, and with the default `autocommit=true`, each one commits by itself.
 
 **Solution**: Run it in a transaction. CUBRID does not commit DDL implicitly, so a rollback removes the new tables, and it also undoes rows written earlier in the same transaction:
 ```go
