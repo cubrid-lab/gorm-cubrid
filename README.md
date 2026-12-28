@@ -210,6 +210,13 @@ Notes:
 - This works because CUBRID supports `DATETIME` columns and `WHERE ... IS NULL` filters used by GORM soft delete.
 - Soft delete in GORM is application-level behavior (query/update conventions), not a database-native soft-delete feature.
 
+## Limited updates and deletes
+
+`Limit` and `Order` apply to `UPDATE`, including soft deletes. `DELETE` accepts
+`Limit` only: CUBRID has no `DELETE ... ORDER BY`, so `Order` with `Limit`
+returns an error and deletes nothing. `Offset` is rejected by the server for
+both.
+
 ## Upserts
 
 `clause.OnConflict` is rendered as CUBRID's `ON DUPLICATE KEY UPDATE`.

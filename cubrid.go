@@ -17,6 +17,7 @@ package cubrid
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"math"
 	"strconv"
@@ -104,7 +105,12 @@ func (dialector Dialector) Initialize(db *gorm.DB) (err error) {
 		}
 	}
 
-	callbacks.RegisterDefaultCallbacks(db, &callbacks.Config{})
+	// GORM's default lists leave ORDER BY and LIMIT out of UPDATE and DELETE,
+	// so a statement limited to one row would change every matching row.
+	callbacks.RegisterDefaultCallbacks(db, &callbacks.Config{
+		UpdateClauses: []string{"UPDATE", "SET", "WHERE", "ORDER BY", "LIMIT"},
+		DeleteClauses: []string{"DELETE", "FROM", "WHERE", "LIMIT"},
+	})
 	// Keep a builder the caller set in gorm.Config.ClauseBuilders.
 	if _, ok := db.ClauseBuilders["LIMIT"]; !ok {
 		db.ClauseBuilders["LIMIT"] = buildLimitClause
@@ -143,7 +149,18 @@ func (dialector Dialector) Initialize(db *gorm.DB) (err error) {
 // itself still runs first, as in GORM.
 // Only the LIMIT expression is replaced, so the clause's Before, AfterName
 // and After expressions still render through clause.Clause.Build.
+//
+// CUBRID has no DELETE ... ORDER BY. Without a limit the order changes
+// nothing and is left out, but with one it decides which rows go, so that
+// combination is an error instead of a DELETE of arbitrary rows.
 func buildLimitClause(c clause.Clause, builder clause.Builder) {
+	if stmt, ok := builder.(*gorm.Statement); ok {
+		_, isDelete := stmt.Clauses["DELETE"]
+		_, isOrdered := stmt.Clauses["ORDER BY"]
+		if isDelete && isOrdered {
+			_ = stmt.AddError(errors.New("cubrid: DELETE does not support ORDER BY with LIMIT; select the keys first and delete by key"))
+		}
+	}
 	if limit, ok := c.Expression.(clause.Limit); ok && c.Builder == nil &&
 		limit.Offset > 0 && (limit.Limit == nil || *limit.Limit < 0) {
 		c.Expression = offsetOnlyLimit{offset: limit.Offset}
