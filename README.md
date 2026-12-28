@@ -216,8 +216,11 @@ Notes:
 `Limit` only: CUBRID has no `DELETE ... ORDER BY`, so `Order` with `Limit`
 returns an error and deletes nothing. So does `Limit` on a delete that also
 selects associations, because GORM would delete the associations of every given
-row. `Offset` is rejected by the server for
-both.
+row. `Offset` is rejected by the server for both.
+
+An `UPDATE` with `Limit` still saves the associations of every model in the slice
+that you pass, also of rows that the limit leaves out. Add
+`Omit(clause.Associations)` when the slice can hold more models than the limit.
 
 ## Upserts
 
