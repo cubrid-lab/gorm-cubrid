@@ -73,6 +73,10 @@ class ReleaseNotesQualityTests(unittest.TestCase):
         self.assertTrue(any("stale organization link" in x for x in self.check(body)))
         self.assertEqual([], self.check(body.replace("github.com/cubrid-labs", "cubrid-labs")))
 
+    def test_entry_before_the_first_section(self):
+        body = GOOD.replace("### ", "- Report timeouts sooner, by @reviewed-human in the driver.\n\n### ", 1)
+        self.assertTrue(any("outside a section" in x for x in self.check(body)))
+
     def test_wrong_heading(self):
         self.assertTrue(any("heading" in x for x in self.check(GOOD, "v1.3.0")))
 
