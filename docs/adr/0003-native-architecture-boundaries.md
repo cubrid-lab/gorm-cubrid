@@ -1,7 +1,7 @@
 # ADR 0003: Native CUBRID architecture boundaries
 
 - **Status:** Proposed
-- **Note (2026-12-28):** the driver repository keeps its own dialector ([cubrid-go #151](https://github.com/cubrid-lab/cubrid-go/pull/151)). "Canonical" below therefore covers this repository's module only; the [dialect contract](../DIALECT_CONTRACT.md#5-two-dialects) describes both.
+- **Note (2026-12-28):** the driver repository decided the opposite of the proposal below on 2026-12-10: GORM stays there, and "gorm-cubrid will not be worked on" ([cubrid-go #151](https://github.com/cubrid-lab/cubrid-go/pull/151)). Whether both dialects stay or this repository stops is an open maintainer decision; the [dialect contract](../DIALECT_CONTRACT.md#5-two-dialects) quotes the decision and describes both modules.
 - **Date:** 2026-11-07
 - **Prerequisite:** Approval and merge of this repository's release policy ADR in its earlier release-policy PR
 - **Decision scope:** CUBRID-specific GORM dialect, migrator and driver ownership

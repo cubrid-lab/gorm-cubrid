@@ -49,11 +49,11 @@ For each feature or bug: first run a targeted test that fails for the intended r
 
 **Role:** Go GORM Dialector, CUBRID clauses and schema migrator.
 
-GORM models, clauses and catalog queries belong here; CAS transport and the physical transaction belong to `cubrid-go`. The driver repository keeps its own dialector. See the [dialect contract](DIALECT_CONTRACT.md#5-two-dialects).
+GORM models, clauses and catalog queries belong here; CAS transport and the physical transaction belong to `cubrid-go`. The driver repository keeps its own dialector and states that this repository is not pursued; whether both stay is an open maintainer decision. See the [dialect contract](DIALECT_CONTRACT.md#5-two-dialects).
 
 ## Decisions still blocking full sign-off
 
-#43 live GORM test cases missing, #40 policy/module ID mismatch, #44 design; real migration behavior and duplicate Dialector consumer inventory not verified.
+#43 live GORM test cases missing, #40 policy/module ID mismatch, #44 design; whether this repository goes on next to `cubrid-go/dialector` ([Two dialects](DIALECT_CONTRACT.md#5-two-dialects)); real migration behavior and duplicate Dialector consumer inventory not verified.
 
 These are outstanding verifications, not proof of failure. Existing code and currently declared support are not silently reclassified as unsupported merely because a test is absent.
 

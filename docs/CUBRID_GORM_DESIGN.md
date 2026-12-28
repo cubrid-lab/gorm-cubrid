@@ -29,7 +29,7 @@ CUBRID
 3. **Transactions:** GORM calls through `database/sql`. No second transaction/session manager; ensure ORM operations on a `*sql.Tx` cannot escape to another connection. Propagate underlying errors and ambiguous outcomes.
 4. **Schema introspection:** inspect CUBRID `db_class`, `db_attribute`, `db_index` and version-dependent catalog views; verify schema owner/name and permissions, not merely return false on query failure.
 5. **Migrator:** use CUBRID DDL, review auto-commit and data-loss risk. Separate safe additive migration from destructive changes, report unsupported operations explicitly and include reproducible migration tests.
-6. **Two dialects:** `cubrid-go/dialector` and this repository overlap. The driver repository decided on 2026-12-10 to keep its dialector, so each repository owns its own and an application picks one. See [Two dialects](DIALECT_CONTRACT.md#5-two-dialects).
+6. **Two dialects:** `cubrid-go/dialector` and this repository overlap. The driver repository decided on 2026-12-10 that GORM stays there and that "gorm-cubrid will not be worked on" ([cubrid-go #151](https://github.com/cubrid-lab/cubrid-go/pull/151)). Whether both dialects stay or this repository stops is an open maintainer decision. See [Two dialects](DIALECT_CONTRACT.md#5-two-dialects).
 
 ## Existing code, not proven support
 

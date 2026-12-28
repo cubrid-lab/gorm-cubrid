@@ -1,6 +1,6 @@
 # Dialect contract: queries, writes, migrations, ownership and verification
 
-**Status:** Proposed. Merging this page accepts it as the target for the 0.x line; it changes no code. Parent: [#44](https://github.com/cubrid-lab/gorm-cubrid/issues/44), which stays open. It covers [#50](https://github.com/cubrid-lab/gorm-cubrid/issues/50) (query clauses), [#51](https://github.com/cubrid-lab/gorm-cubrid/issues/51) (writes and transactions), [#52](https://github.com/cubrid-lab/gorm-cubrid/issues/52) (schema lookup and migration), [#53](https://github.com/cubrid-lab/gorm-cubrid/issues/53) (the two dialects) and [#54](https://github.com/cubrid-lab/gorm-cubrid/issues/54) (verification).
+**Status:** Proposed. Merging this page accepts it as the target for the 0.x line; it changes no code. Section 5 is the exception: whether this repository goes on next to the driver's dialect is an open maintainer decision, and merging the page does not make it. Parent: [#44](https://github.com/cubrid-lab/gorm-cubrid/issues/44), which stays open. It covers [#50](https://github.com/cubrid-lab/gorm-cubrid/issues/50) (query clauses), [#51](https://github.com/cubrid-lab/gorm-cubrid/issues/51) (writes and transactions), [#52](https://github.com/cubrid-lab/gorm-cubrid/issues/52) (schema lookup and migration), [#53](https://github.com/cubrid-lab/gorm-cubrid/issues/53) (the two dialects) and [#54](https://github.com/cubrid-lab/gorm-cubrid/issues/54) (verification).
 
 The behavior in the tables was observed on CUBRID 11.4.7 with GORM v1.31.2, cubrid-go v0.3.0 and this repository at `c9eb7d2`, connected as the table owner. Nothing here was run on another server version.
 
@@ -162,7 +162,26 @@ The dialect adds no confirmation flag for destructive calls. `AutoMigrate` never
 
 ## 5. Two dialects
 
-GORM can reach CUBRID through two modules. The driver repository decided on 2026-12-10 to keep its own ([cubrid-go #151](https://github.com/cubrid-lab/cubrid-go/pull/151)). This page therefore no longer proposes that one replaces the other.
+GORM can reach CUBRID through two modules, and the two repositories do not agree on which one to use.
+
+**What the driver repository decided.** [cubrid-go #151](https://github.com/cubrid-lab/cubrid-go/pull/151), merged on 2026-12-10, says:
+
+> gorm-cubrid will not be worked on; GORM stays in this repository as the module `github.com/cubrid-lab/cubrid-go/dialector` (#147, #149, docs/GORM.md).
+
+Its [`ROADMAP.md`](https://github.com/cubrid-lab/cubrid-go/blob/main/ROADMAP.md) says:
+
+> **Separate GORM ownership.** GORM support is owned by this repository as the separate module `github.com/cubrid-lab/cubrid-go/dialector` (see `docs/GORM.md`). The standalone `gorm-cubrid` repository is not pursued.
+
+Its [engineering invariants](https://github.com/cubrid-lab/cubrid-go/blob/main/docs/ENGINEERING_INVARIANTS.md) add that this repository "is not the owner of GORM support".
+
+**What happened since.** Fixes were still merged here in December, for example [#90](https://github.com/cubrid-lab/gorm-cubrid/pull/90), [#97](https://github.com/cubrid-lab/gorm-cubrid/pull/97) and [#98](https://github.com/cubrid-lab/gorm-cubrid/pull/98). Neither repository's `ROADMAP.md` says that the decision was changed.
+
+**Open maintainer decision.** One of these has to be chosen and recorded in both repositories:
+
+- **Keep both dialects.** The three statements above are then corrected in the driver repository, and the rules at the end of this section apply.
+- **Stop here.** Development of this repository ends, its README points to `cubrid-go/dialector`, and the fixes that the other dialect lacks (see the table) are reported there.
+
+Until then, the table only describes the two modules as they are.
 
 | | `github.com/cubrid-lab/gorm-cubrid` | `github.com/cubrid-lab/cubrid-go/dialector` |
 |:--|:--|:--|
@@ -183,7 +202,7 @@ They do not agree on types, so changing the import can change the schema:
 - A `bool` column that `dialector` created as `SMALLINT` is left alone by this module's `AutoMigrate`.
 - A string of size 100000 that `dialector` created as `VARCHAR` makes this module's `AutoMigrate` fail with -1046, because CUBRID cannot change it to `CLOB`. The column is unchanged. Set the type in the model, for example `gorm:"type:varchar(100000)"`, to keep it.
 
-Rules:
+Rules, proposed for the case that both dialects stay:
 
 1. Each repository owns its dialect and its version numbers. Neither release waits for the other, and no version number has to match.
 2. An application uses one of them for migrations.
@@ -205,7 +224,7 @@ import (
 
 `cubrid.Open(dsn)` is the same in both. Replace `cubrid.OpenDB(db)` with `cubrid.New(cubrid.Config{Conn: db})`. Run `AutoMigrate` on a copy of the schema with SQL logging and read the DDL before using it on real data. To go back, restore the import. The data needs no change unless `AutoMigrate` altered a column in between.
 
-If the maintainers later want one dialect, that is a new decision with its own record. It needs the consumer cases of section 6 to pass for both modules first, and a deprecation notice in a release before anything is removed.
+If both stay now and the maintainers later want one dialect, that is a new decision with its own record. It needs the consumer cases of section 6 to pass for both modules first, and a deprecation notice in a release before anything is removed.
 
 ## 6. Verification
 
