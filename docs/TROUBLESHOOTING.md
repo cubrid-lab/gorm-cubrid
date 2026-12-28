@@ -133,14 +133,14 @@ CUBRID does not support `UNSIGNED` integer types. All `uint` fields in Go models
 
 **Cause**: `AutoMigrate` sends several statements. Outside a transaction, and with the default `autocommit=true`, each one commits by itself.
 
-**Solution**: Run it in a transaction. CUBRID does not commit DDL implicitly, so a rollback removes the new tables, and it also undoes rows written earlier in the same transaction:
+**Solution**: Run it in a transaction. CUBRID does not commit DDL implicitly, so a rollback undoes the schema changes and the rows written earlier in the same transaction:
 ```go
 err := db.Transaction(func(tx *gorm.DB) error {
     return tx.AutoMigrate(&User{}, &Order{})
 })
 ```
 
-A live test covers a rolled-back `CREATE TABLE`. Test `ALTER TABLE` on a copy of your data first.
+Live tests cover the rollback of `CREATE TABLE`, an added column, `DROP INDEX` and `DROP TABLE`. Other DDL is not covered. Test a migration with `ALTER TABLE` on a copy of your data first.
 
 ### `AutoMigrate` creates indexes after table
 

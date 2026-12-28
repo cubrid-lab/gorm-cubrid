@@ -29,9 +29,12 @@ flowchart TD
 ## Requirements
 
 - Go 1.21+
-- A CUBRID 11.4 or 11.2 server. CI runs the live tests on 11.4 for every pull
-  request. The same tests passed on 11.2.9 on 2026-12-28, but CI does not repeat
-  them there. Other versions are not tested.
+- A CUBRID 11.4 or 11.2 server. CI runs the live tests on 11.4 for every push to
+  `main` and every pull request to `main` that changes more than documentation.
+  The same tests passed on 11.2.9 on 2026-12-28, but CI does not repeat them
+  there. Other versions are not covered. On 10.2 and 11.0 a second `AutoMigrate`
+  of an unchanged model with an index fails with error -272, and 10.2 can change
+  stored values when a column is altered.
 
 ## Installation
 
@@ -150,7 +153,9 @@ These work on CUBRID 11.4 and 11.2 with cubrid-go v0.3.0:
 - Standard GORM CRUD operations
 - Associations (HasOne, HasMany, BelongsTo, ManyToMany) and `Preload`
 - Transactions, and nested transactions through savepoints
-- Hooks
+- Hooks. When `BeforeUpdate` replaces a value of `Update("name", ...)` or of a map,
+  call `SetColumn("name", ...)` with the same key. With `"Name"` GORM assigns the
+  column twice, and CUBRID refuses that with error -494
 - `TranslateError`: unique and foreign key violations become `gorm.ErrDuplicatedKey` and `gorm.ErrForeignKeyViolated`
 
 ### Known limitations
@@ -188,7 +193,7 @@ Best practices and CUBRID-specific notes:
 
 - Give every `bool` field `gorm:"type:smallint"`. CUBRID has no `BOOLEAN` column type, and the default mapping is rejected (see [known limitations](#known-limitations)).
 - CUBRID has a native `JSON` type. A `string` field with `gorm:"type:json"` creates a `JSON` column and reads the document back as text. gorm-cubrid adds no JSON query helpers; use raw SQL such as `JSON_EXTRACT`.
-- CUBRID runs DDL inside the current transaction. A new table that `AutoMigrate` creates inside `db.Transaction` is gone after a rollback. Outside a transaction, and with the default `autocommit=true`, each statement commits by itself, so a migration that fails midway leaves its earlier statements in place. Only `CREATE TABLE` has a rollback test here.
+- CUBRID runs DDL inside the current transaction. A rollback of `db.Transaction` undoes a `CREATE TABLE`, an added column, a `DROP INDEX` and a `DROP TABLE` inside it; the live tests cover these four. Outside a transaction, and with the default `autocommit=true`, each statement commits by itself, so a migration that fails midway leaves its earlier statements in place.
 - Keep index definitions explicit (`gorm:"index"`, `gorm:"uniqueIndex"`) and review generated indexes for large tables before production rollout.
 - `AutoMigrate` handles table creation and additive changes well, but complex column type changes and some `ALTER TABLE` patterns may require manual SQL.
 - For production-critical systems, prefer versioned/manual migration files (or a dedicated migration tool) for deterministic review and rollback planning.
