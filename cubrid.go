@@ -20,6 +20,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"reflect"
 	"strconv"
 	"strings"
 
@@ -125,9 +126,16 @@ func (dialector Dialector) Initialize(db *gorm.DB) (err error) {
 		return fmt.Errorf("cubrid: register create callback: %w", err)
 	}
 
-	// Runs before GORM deletes associations, so a refused delete changes nothing.
-	if err = db.Callback().Delete().Before("gorm:delete_before_associations").Register("cubrid:check_limited_delete", checkLimitedDelete); err != nil {
-		return fmt.Errorf("cubrid: register delete callback: %w", err)
+	// Runs before BeforeDelete hooks, so a refused delete changes nothing, and
+	// again after them, because a hook can add a limit, but before GORM deletes
+	// associations.
+	for _, step := range [][2]string{
+		{"cubrid:check_limited_delete", "gorm:before_delete"},
+		{"cubrid:check_limited_delete_after_hooks", "gorm:delete_before_associations"},
+	} {
+		if err = db.Callback().Delete().Before(step[1]).Register(step[0], checkLimitedDelete); err != nil {
+			return fmt.Errorf("cubrid: register delete callback: %w", err)
+		}
 	}
 
 	if !dialector.SkipPing {
@@ -148,12 +156,13 @@ func (dialector Dialector) Initialize(db *gorm.DB) (err error) {
 }
 
 // checkLimitedDelete refuses three deletes that CUBRID cannot run as asked:
-//   - with an offset: CUBRID has no OFFSET in DELETE.
+//   - with an offset: CUBRID has no OFFSET in DELETE, nor in the UPDATE that a
+//     soft delete sends.
 //   - with an order and a limit: CUBRID has no DELETE ... ORDER BY, so the
 //     server would pick the rows. A soft delete is an UPDATE, which accepts
 //     both. Without a limit the order changes nothing and is left out.
-//   - with selected associations and a limit or an offset: GORM deletes those
-//     of every given parent before it deletes the parents.
+//   - with selected associations and a limit: GORM deletes those of every given
+//     parent before it deletes the parents.
 func checkLimitedDelete(db *gorm.DB) {
 	stmt := db.Statement
 	limit, ok := stmt.Clauses["LIMIT"].Expression.(clause.Limit)
@@ -161,15 +170,13 @@ func checkLimitedDelete(db *gorm.DB) {
 	if !ok || !limited && !skips || db.Error != nil {
 		return
 	}
-	if softDelete := stmt.Schema != nil && len(stmt.Schema.DeleteClauses) > 0 && !stmt.Unscoped; !softDelete {
-		if skips {
-			_ = db.AddError(errors.New("cubrid: DELETE does not support OFFSET; select the keys first and delete by key"))
-			return
-		}
-		if _, ordered := stmt.Clauses["ORDER BY"]; ordered {
-			_ = db.AddError(errors.New("cubrid: DELETE does not support ORDER BY with LIMIT; select the keys first and delete by key"))
-			return
-		}
+	if skips {
+		_ = db.AddError(errors.New("cubrid: DELETE does not support OFFSET; select the keys first and delete by key"))
+		return
+	}
+	if _, ordered := stmt.Clauses["ORDER BY"]; ordered && !isSoftDelete(db) {
+		_ = db.AddError(errors.New("cubrid: DELETE does not support ORDER BY with LIMIT; select the keys first and delete by key"))
+		return
 	}
 	if stmt.Schema == nil {
 		return
@@ -177,10 +184,30 @@ func checkLimitedDelete(db *gorm.DB) {
 	selected, _ := stmt.SelectAndOmitColumns(true, false)
 	for name := range stmt.Schema.Relationships.Relations {
 		if selected[name] {
-			_ = db.AddError(fmt.Errorf("cubrid: cannot delete association %q together with LIMIT or OFFSET; select the keys first and delete by key", name))
+			_ = db.AddError(fmt.Errorf("cubrid: cannot delete association %q together with LIMIT; select the keys first and delete by key", name))
 			return
 		}
 	}
+}
+
+// isSoftDelete reports whether GORM will send this delete as an UPDATE. The
+// delete clauses of a field type can replace the statement, as gorm.DeletedAt
+// does, or only add a condition, which leaves it a DELETE. To tell them apart,
+// they are applied to a copy of the statement with an empty model, and the SQL
+// they build decides. Nothing is sent and the caller's model does not change.
+func isSoftDelete(db *gorm.DB) bool {
+	parsed := db.Statement.Schema
+	if parsed == nil || len(parsed.DeleteClauses) == 0 || db.Statement.Unscoped {
+		return false
+	}
+	// Session copies the statement when it is asked to skip hooks.
+	stmt := db.Session(&gorm.Session{SkipHooks: true, DryRun: true}).Statement
+	model := reflect.New(parsed.ModelType)
+	stmt.Model, stmt.Dest, stmt.ReflectValue = model.Interface(), model.Interface(), model.Elem()
+	for _, c := range parsed.DeleteClauses {
+		stmt.AddClause(c)
+	}
+	return strings.HasPrefix(stmt.SQL.String(), "UPDATE")
 }
 
 // buildLimitClause renders GORM's LIMIT clause. CUBRID rejects a bare

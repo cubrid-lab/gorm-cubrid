@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+	"gorm.io/gorm/schema"
 )
 
 type limitedWrite struct {
@@ -85,4 +87,57 @@ func TestLimitedSoftDelete(t *testing.T) {
 	if err := db.Table(table).Find(&left).Error; err != nil || len(left) != 1 || left[0].ID != 1 {
 		t.Fatalf("rows left %+v, error %v, want only ID 1", left, err)
 	}
+}
+
+// tenantKey only adds a condition to a delete, so the delete stays a DELETE.
+type tenantKey int
+
+func (tenantKey) DeleteClauses(f *schema.Field) []clause.Interface {
+	return []clause.Interface{clause.Where{Exprs: []clause.Expression{
+		clause.Eq{Column: clause.Column{Name: f.DBName}, Value: 7}}}}
+}
+
+type tenantRow struct {
+	ID       int
+	TenantID tenantKey
+}
+
+// The hook removes another row, so the test can see whether it ran.
+func (*tenantRow) BeforeDelete(tx *gorm.DB) error {
+	return tx.Session(&gorm.Session{NewDB: true}).Exec("DELETE FROM `" + tx.Statement.Table + "` WHERE id = 1").Error
+}
+
+// A model whose delete clauses only add a condition is still deleted with
+// DELETE, so an order with a limit must be refused before its hook runs.
+func TestLimitedDeleteWithAddedCondition(t *testing.T) {
+	db := open(t).Session(&gorm.Session{SkipDefaultTransaction: true})
+	table := fmt.Sprintf("gorm_limited_tenant_%d", time.Now().UnixNano())
+	if err := db.Table(table).AutoMigrate(&tenantRow{}); err != nil {
+		t.Fatalf("AutoMigrate: %v", err)
+	}
+	t.Cleanup(func() { db.Exec("DROP TABLE `" + table + "`") })
+	if err := db.Table(table).Create(&[]tenantRow{{1, 7}, {2, 7}, {3, 7}, {4, 8}}).Error; err != nil {
+		t.Fatal(err)
+	}
+	check := func(step, want string) {
+		t.Helper()
+		var ids []int
+		if err := db.Table(table).Order("id").Pluck("id", &ids).Error; err != nil {
+			t.Fatal(err)
+		}
+		if got := fmt.Sprint(ids); got != want {
+			t.Fatalf("%s: rows %s, want %s", step, got, want)
+		}
+	}
+
+	if err := db.Table(table).Where("id > ?", 0).Order("id DESC").Limit(1).Delete(&tenantRow{}).Error; err == nil {
+		t.Error("ordered Delete with a limit returned no error")
+	}
+	check("refused Delete", "[1 2 3 4]")
+
+	tx := db.Table(table).Where("id > ?", 2).Limit(5).Delete(&tenantRow{})
+	if tx.Error != nil || tx.RowsAffected != 1 {
+		t.Fatalf("Delete: error %v, rows %d", tx.Error, tx.RowsAffected)
+	}
+	check("Delete", "[2 4]")
 }

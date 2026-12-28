@@ -216,7 +216,8 @@ Notes:
 `Limit` only: CUBRID has no `DELETE ... ORDER BY`, so `Order` with `Limit`
 returns an error and deletes nothing. So does `Limit` on a delete that also
 selects associations, because GORM would delete the associations of every given
-row. `Offset` returns an error for both.
+row. `Offset` returns an error for both. For a delete, these errors come before
+any `BeforeDelete` hook runs.
 
 `db.First(&user).Delete(&user)` in one chain returns the `Order` with `Limit`
 error too, because the delete inherits the `ORDER BY` and `LIMIT 1` of `First`.
