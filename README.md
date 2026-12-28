@@ -256,6 +256,8 @@ Use the [development setup guide](docs/DEVELOPMENT_SETUP.md) for the actual lang
 | [cubrid-go](https://github.com/cubrid-lab/cubrid-go) | database/sql driver + GORM dialector |
 | [gorm-cubrid](https://github.com/cubrid-lab/gorm-cubrid) | GORM dialect for CUBRID (this package) |
 
+Both contain a GORM dialect. They map some types differently, so use one of them for migrations: see [Two dialects](docs/DIALECT_CONTRACT.md#5-two-dialects).
+
 ## Roadmap
 
 See [`ROADMAP.md`](ROADMAP.md) for this project's direction and next milestones.
