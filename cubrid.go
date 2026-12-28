@@ -147,22 +147,29 @@ func (dialector Dialector) Initialize(db *gorm.DB) (err error) {
 	return nil
 }
 
-// checkLimitedDelete refuses two deletes whose limit cannot be honored:
-//   - with an order: CUBRID has no DELETE ... ORDER BY, so the server would
-//     pick the rows. A soft delete is an UPDATE, which accepts both. Without a
-//     limit the order changes nothing and is left out.
-//   - with selected associations: GORM deletes those of every given parent
-//     before it deletes the limited number of parents.
+// checkLimitedDelete refuses three deletes that CUBRID cannot run as asked:
+//   - with an offset: CUBRID has no OFFSET in DELETE.
+//   - with an order and a limit: CUBRID has no DELETE ... ORDER BY, so the
+//     server would pick the rows. A soft delete is an UPDATE, which accepts
+//     both. Without a limit the order changes nothing and is left out.
+//   - with selected associations and a limit or an offset: GORM deletes those
+//     of every given parent before it deletes the parents.
 func checkLimitedDelete(db *gorm.DB) {
 	stmt := db.Statement
 	limit, ok := stmt.Clauses["LIMIT"].Expression.(clause.Limit)
-	if !ok || limit.Limit == nil || *limit.Limit < 0 || db.Error != nil {
+	limited, skips := limit.Limit != nil && *limit.Limit >= 0, limit.Offset > 0
+	if !ok || !limited && !skips || db.Error != nil {
 		return
 	}
-	softDelete := stmt.Schema != nil && len(stmt.Schema.DeleteClauses) > 0 && !stmt.Unscoped
-	if _, ordered := stmt.Clauses["ORDER BY"]; ordered && !softDelete {
-		_ = db.AddError(errors.New("cubrid: DELETE does not support ORDER BY with LIMIT; select the keys first and delete by key"))
-		return
+	if softDelete := stmt.Schema != nil && len(stmt.Schema.DeleteClauses) > 0 && !stmt.Unscoped; !softDelete {
+		if skips {
+			_ = db.AddError(errors.New("cubrid: DELETE does not support OFFSET; select the keys first and delete by key"))
+			return
+		}
+		if _, ordered := stmt.Clauses["ORDER BY"]; ordered {
+			_ = db.AddError(errors.New("cubrid: DELETE does not support ORDER BY with LIMIT; select the keys first and delete by key"))
+			return
+		}
 	}
 	if stmt.Schema == nil {
 		return
@@ -170,7 +177,7 @@ func checkLimitedDelete(db *gorm.DB) {
 	selected, _ := stmt.SelectAndOmitColumns(true, false)
 	for name := range stmt.Schema.Relationships.Relations {
 		if selected[name] {
-			_ = db.AddError(fmt.Errorf("cubrid: cannot delete association %q together with LIMIT; select the keys first and delete by key", name))
+			_ = db.AddError(fmt.Errorf("cubrid: cannot delete association %q together with LIMIT or OFFSET; select the keys first and delete by key", name))
 			return
 		}
 	}

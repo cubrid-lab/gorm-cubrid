@@ -120,6 +120,10 @@ func TestRefusedLimitedDeleteSendsNothing(t *testing.T) {
 			"association":              db.Select("Children").Limit(1).Delete(&[]limitedParent{{ID: 1}, {ID: 2}}),
 			"all associations":         db.Select(clause.Associations).Limit(1).Delete(&[]limitedParent{{ID: 1}, {ID: 2}}),
 			"association, soft parent": db.Select("Children").Limit(1).Delete(&[]limitedSoftParent{{ID: 1}, {ID: 2}}),
+			"offset":                   db.Offset(1).Delete(&limitedRow{ID: 1}),
+			"offset and limit":         db.Limit(1).Offset(1).Delete(&limitedRow{ID: 1}),
+			"offset and association":   db.Select("Children").Offset(1).Delete(&[]limitedParent{{ID: 1}, {ID: 2}}),
+			"offset, soft parent":      db.Select("Children").Offset(1).Delete(&[]limitedSoftParent{{ID: 1}, {ID: 2}}),
 		} {
 			if tx.Error == nil || !strings.HasPrefix(tx.Error.Error(), "cubrid: ") {
 				t.Errorf("%s, %s: expected an error, got %v", builder, name, tx.Error)
