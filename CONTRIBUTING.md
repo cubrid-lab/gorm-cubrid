@@ -64,6 +64,8 @@ When a change alters what works on CUBRID, update the README sections "Requireme
 
 For documentation-only or nonbehavioral changes, explain why a database run is unnecessary rather than manufacturing an integration result. The final **release candidate** still follows the repository's full live-CUBRID release gate, separate from ordinary PR path optimization. These expectations supplement, and do not weaken, the established review/CI rules.
 
+CI skips the Go tests, live tests included, when a pull request changes only the documentation files listed in [`scripts/ci_scope.py`](scripts/ci_scope.py). Any other path runs all of them, and so does every push to `main`. The **CI gate** job always reports the result.
+
 ## Running Tests
 
 ### Unit tests (no CUBRID server needed)
@@ -166,6 +168,33 @@ Before opening a PR, please verify:
       (Release Please generates it)
 - [ ] If adding a CUBRID-specific DDL behaviour, the reason is documented
       in a code comment (CUBRID does not always match MySQL/PostgreSQL syntax)
+
+## Temporary scripts and one-off tooling
+
+Run a one-off repair, investigation or migration from a scratch directory
+instead of committing it. Commit it only when it has to be repeated, reviewed
+or tested. Tests, compatibility code and release tooling in active use are not
+temporary, however rarely they run.
+
+A temporary file states these facts at its top or in the document that explains
+it:
+
+- **Purpose and scope:** what it does, and the GORM, Go and cubrid-go versions
+  and callers it affects.
+- **Owner and issue:** who decides about it, and the issue in this repository.
+- **Removal event:** the release, date or condition after which it is reviewed.
+- **What stays:** the evidence to keep when it goes, such as a type mapping or
+  database test, a migration record or a corrected release note.
+
+When the event happens, the owner records *remove* or *keep until …* in that
+issue. If it is closed, open a new one. Before removing the file, check its
+callers, tests, CI, documentation and the published releases that refer to it.
+Do not add a scheduled job or a required check for a one-time task.
+
+**Example:** `scripts/reconcile_historical_release_bodies.py` was written to
+repair old GitHub Release descriptions, and is kept while the release process
+uses it. Its record is at the top of
+[HISTORICAL_RELEASE_BODY_REPAIRS.md](docs/HISTORICAL_RELEASE_BODY_REPAIRS.md).
 
 ## Reporting Issues
 
