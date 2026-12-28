@@ -52,13 +52,13 @@ func TestLimitAndOrderOnUpdateAndDelete(t *testing.T) {
 		tx   *gorm.DB
 		want string
 	}{
-		"update limit": {where().Model(&limitedRow{}).Limit(1).Update("name", "b"),
+		"update limit": {where().Model(&limitedRow{}).Limit(2).Update("name", "b"),
 			"UPDATE `limited_rows` SET `name`=? WHERE name = ? LIMIT ?"},
-		"update order and limit": {where().Model(&limitedRow{}).Order("id").Limit(1).Update("name", "b"),
+		"update order and limit": {where().Model(&limitedRow{}).Order("id").Limit(2).Update("name", "b"),
 			"UPDATE `limited_rows` SET `name`=? WHERE name = ? ORDER BY id LIMIT ?"},
 		"update without limit": {where().Model(&limitedRow{}).Update("name", "b"),
 			"UPDATE `limited_rows` SET `name`=? WHERE name = ?"},
-		"delete limit": {where().Limit(1).Delete(&limitedRow{}),
+		"delete limit": {where().Limit(2).Delete(&limitedRow{}),
 			"DELETE FROM `limited_rows` WHERE name = ? LIMIT ?"},
 		"delete order and canceled limit": {where().Order("id").Limit(1).Limit(-1).Delete(&limitedRow{}),
 			"DELETE FROM `limited_rows` WHERE name = ?"},
@@ -71,11 +71,16 @@ func TestLimitAndOrderOnUpdateAndDelete(t *testing.T) {
 		if got := strings.TrimSpace(tc.tx.Statement.SQL.String()); got != tc.want {
 			t.Errorf("%s:\n got %q\nwant %q", name, got, tc.want)
 		}
+		vars := tc.tx.Statement.Vars
+		if strings.HasSuffix(tc.want, "LIMIT ?") && vars[len(vars)-1] != 2 {
+			t.Errorf("%s: bound values %v, want the limit 2 last", name, vars)
+		}
 	}
 
-	soft := where().Order("id").Limit(1).Delete(&limitedSoftRow{})
-	if got := soft.Statement.SQL.String(); soft.Error != nil || !strings.HasSuffix(got, "ORDER BY id LIMIT ?") {
-		t.Errorf("soft delete: got %q, error %v", got, soft.Error)
+	soft := where().Order("id").Limit(2).Delete(&limitedSoftRow{})
+	if got, vars := soft.Statement.SQL.String(), soft.Statement.Vars; soft.Error != nil ||
+		!strings.HasSuffix(got, "ORDER BY id LIMIT ?") || vars[len(vars)-1] != 2 {
+		t.Errorf("soft delete: got %q, bound values %v, error %v", got, vars, soft.Error)
 	}
 }
 
