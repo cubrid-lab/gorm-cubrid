@@ -188,7 +188,8 @@ callers, tests, CI, documentation and the published releases that refer to it.
 Do not add a scheduled job or a required check for a one-time task.
 
 **Example:** `scripts/reconcile_historical_release_bodies.py` was written to
-repair old GitHub Release descriptions. Its record is at the top of
+repair old GitHub Release descriptions, and is kept while the release process
+uses it. Its record is at the top of
 [HISTORICAL_RELEASE_BODY_REPAIRS.md](docs/HISTORICAL_RELEASE_BODY_REPAIRS.md).
 
 ## Reporting Issues
