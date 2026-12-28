@@ -120,8 +120,9 @@ func TestMigratorOperationsChangeTheCatalog(t *testing.T) {
 	}
 }
 
-// The server refuses a change that the stored rows do not fit. Neither the
-// column nor a row may differ afterwards.
+// CUBRID 11.0, 11.2 and 11.4 refuse a change that the stored rows do not fit.
+// Neither the column nor a row may differ afterwards. This test fails on 10.2:
+// there the server cuts the long value and turns NULL into an empty string.
 func TestRefusedChangeKeepsColumnAndRows(t *testing.T) {
 	type shorter struct {
 		ID   int
