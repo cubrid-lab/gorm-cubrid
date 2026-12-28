@@ -31,8 +31,8 @@ flowchart TD
 - Go 1.21+
 - A CUBRID 11.4 or 11.2 server. CI runs the live tests on 11.4 for every push to
   `main` and every pull request to `main` that changes more than documentation.
-  The same tests passed on 11.2.9 on 2026-12-28, but CI does not repeat them
-  there. Other versions are not covered. On 10.2 and 11.0 a second `AutoMigrate`
+  The same tests passed on 11.2.9 on 2026-12-28, but no pull request check runs
+  them there. Other versions are not covered. On 10.2 and 11.0 a second `AutoMigrate`
   of an unchanged model with an index fails with error -272, and 10.2 can change
   stored values when a column is altered.
 
