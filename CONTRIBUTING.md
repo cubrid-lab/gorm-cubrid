@@ -35,7 +35,7 @@ mistaking bots for people, or adding mandatory attribution boilerplate.
 |---|---|---|
 | Go | 1.21+ | Build and test |
 | Git | any | Version control |
-| CUBRID | 11.2+ | Integration tests only |
+| CUBRID | 11.4 (as CI) or 11.2 | Integration tests only |
 | Docker | any | Integration tests via `docker-compose` |
 
 ## Getting Started
@@ -83,7 +83,9 @@ Live tests are in `integration/`, a separate Go module so that the `cubrid-go` d
 make test-integration
 ```
 
-CI runs them on every pull request and push to `main` against `cubrid/cubrid:11.4`. They cover a real query, `AutoMigrate` creating one table, create/read/update/delete, and transaction commit and rollback. That does not validate other GORM features or other CUBRID versions.
+CI runs them on every pull request and push to `main` against `cubrid/cubrid:11.4`. That does not validate GORM features without a test there, or other CUBRID versions.
+
+When a change alters what works on CUBRID, update the README sections "Requirements", "Supported Features" and "Known limitations", plus `llms.txt` and `docs/API_REFERENCE.md`, in the same PR. State only what a test or a recorded run on a named CUBRID version showed, not what another database does.
 
 ## Code Style
 

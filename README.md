@@ -29,7 +29,9 @@ flowchart TD
 ## Requirements
 
 - Go 1.21+
-- CUBRID 10.2+ database server
+- A CUBRID 11.4 or 11.2 server. CI runs the live tests on 11.4 for every pull
+  request. The same tests passed on 11.2.9 on 2026-12-28, but CI does not repeat
+  them there. Other versions are not tested.
 
 ## Installation
 
@@ -104,7 +106,7 @@ db, err := gorm.Open(cubrid.New(cubrid.Config{Conn: sqlDB}), &gorm.Config{})
 
 | Go / GORM Type | CUBRID Type |
 |---|---|
-| `bool` | `TINYINT(1)` |
+| `bool` | `TINYINT(1)`, which CUBRID rejects: see [known limitations](#known-limitations) |
 | `int8`, `uint8` | `TINYINT` |
 | `int16`, `uint16` | `SMALLINT` |
 | `int32`, `uint32` | `INT` |
@@ -113,9 +115,9 @@ db, err := gorm.Open(cubrid.New(cubrid.Config{Conn: sqlDB}), &gorm.Config{})
 | `float64` | `DOUBLE` |
 | `float` with precision | `NUMERIC(p, s)` |
 | `string` (size < 65536) | `VARCHAR(n)` |
-| `string` (size ≥ 65536) | `CLOB` |
+| `string` (size ≥ 65536) | `CLOB`, reads return a locator: see [known limitations](#known-limitations) |
 | `time.Time` | `DATETIME` |
-| `[]byte` | `BLOB` |
+| `[]byte` | `BLOB`, reads return a locator: see [known limitations](#known-limitations) |
 
 ## DSN Format
 
@@ -138,15 +140,28 @@ cubrid://dba:password@localhost:33000/demodb
 
 ## Supported Features
 
-- `AutoMigrate` — create and alter tables automatically
+These work on CUBRID 11.4 and 11.2 with cubrid-go v0.3.0:
+
+- `AutoMigrate`: create tables, columns, indexes and foreign keys, and run again
+  without changes on an unchanged model
 - `CreateTable` / `DropTable`
 - `HasTable` / `HasColumn` / `HasIndex`
 - `GetTables` / `ColumnTypes`
 - Standard GORM CRUD operations
-- Associations (HasOne, HasMany, BelongsTo, ManyToMany)
-- Transactions
+- Associations (HasOne, HasMany, BelongsTo, ManyToMany) and `Preload`
+- Transactions, and nested transactions through savepoints
 - Hooks
 - `TranslateError`: unique and foreign key violations become `gorm.ErrDuplicatedKey` and `gorm.ErrForeignKeyViolated`
+
+### Known limitations
+
+| Go field | What happens | What to use now |
+|---|---|---|
+| `bool` | `AutoMigrate` sends `TINYINT(1)`, a syntax error on CUBRID ([#75](https://github.com/cubrid-lab/gorm-cubrid/issues/75)) | `gorm:"type:smallint"`, which stores and reads `true` and `false` |
+| `uint16`, `uint32` | the column is a signed type of the same width, so a value above 32767 or 2147483647 fails with error -494 ([#75](https://github.com/cubrid-lab/gorm-cubrid/issues/75)) | `gorm:"type:integer"` for `uint16` (not `type:int`, which GORM reads as its own size-based type), `gorm:"type:bigint"` for `uint32` |
+| `uint`, `uint64` | the column is `BIGINT`; Go's `database/sql` refuses a value above 9223372036854775807 | keep values in the signed range |
+| `[]byte` | the value is stored, but a read returns the bytes of a LOB locator instead of the content ([cubrid-go#115](https://github.com/cubrid-lab/cubrid-go/issues/115)) | `gorm:"type:bit varying(n)"`, with `n` in bits |
+| `string` with size 65536 or more | the same as `[]byte`, for the `CLOB` column | `gorm:"type:varchar(n)"` with a large `n` |
 
 ## AutoMigrate with CUBRID
 
@@ -171,9 +186,9 @@ if err := db.AutoMigrate(&User{}, &Product{}); err != nil {
 
 Best practices and CUBRID-specific notes:
 
-- Treat `bool` as an integer-backed type (`SMALLINT` semantics; emitted as `TINYINT(1)`), because CUBRID has no native `BOOLEAN` type.
-- CUBRID has no native JSON type. Store JSON payloads as `VARCHAR`/`CLOB` and validate in the application layer.
-- CUBRID DDL statements auto-commit. Schema changes from `AutoMigrate` cannot be rolled back inside a transaction.
+- Give every `bool` field `gorm:"type:smallint"`. CUBRID has no `BOOLEAN` column type, and the default mapping is rejected (see [known limitations](#known-limitations)).
+- CUBRID has a native `JSON` type. A `string` field with `gorm:"type:json"` creates a `JSON` column and reads the document back as text. gorm-cubrid adds no JSON query helpers; use raw SQL such as `JSON_EXTRACT`.
+- CUBRID runs DDL inside the current transaction. A new table that `AutoMigrate` creates inside `db.Transaction` is gone after a rollback. Outside a transaction each statement commits by itself, so a migration that fails midway leaves its earlier statements in place. Only `CREATE TABLE` has a rollback test here.
 - Keep index definitions explicit (`gorm:"index"`, `gorm:"uniqueIndex"`) and review generated indexes for large tables before production rollout.
 - `AutoMigrate` handles table creation and additive changes well, but complex column type changes and some `ALTER TABLE` patterns may require manual SQL.
 - For production-critical systems, prefer versioned/manual migration files (or a dedicated migration tool) for deterministic review and rollback planning.
@@ -237,11 +252,11 @@ zero primary key.
 ## Notes
 
 - CUBRID does not support **unsigned** integer types. `uint` fields are mapped
-  to their signed equivalents of the next larger size.
+  to signed types of the same width (see [known limitations](#known-limitations)).
 - Schema introspection (`HasTable`, `HasColumn`, `ColumnTypes`, etc.) reads the
   CUBRID catalog (`db_class`, `db_attribute`, `db_index`) and `SHOW COLUMNS`,
-  limited to the current user's tables (or the owner named as `owner.table`),
-  and requires CUBRID 11.2+. A failed lookup is logged; the `Has*`
+  limited to the current user's tables (or the owner named as `owner.table`).
+  CUBRID has no `INFORMATION_SCHEMA`. A failed lookup is logged; the `Has*`
   method still returns `false`.
 - `AUTO_INCREMENT` columns use CUBRID's native `AUTO_INCREMENT` attribute.
 
