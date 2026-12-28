@@ -75,7 +75,7 @@ First test cases for the rows that are only observed:
 | Explicit ID in an `AUTO_INCREMENT` column | stored, but the counter does **not** move. After an insert with ID 1000 the next generated ID was 13, so the counter can later meet that row and fail with a duplicate key | observed |
 | `Update` | `RowsAffected` counts matched rows, also when the value did not change | observed |
 | `Update` or `Delete` without a condition | `gorm.ErrMissingWhereClause`; nothing is sent | observed |
-| `Update` or `Delete` with `Limit` | only that many rows change. `Order` with `Limit` on a `DELETE` is an error, because CUBRID has no `DELETE ... ORDER BY` | [#107](https://github.com/cubrid-lab/gorm-cubrid/pull/107); on `c9eb7d2` the limit is dropped and every matching row changes |
+| `Update` or `Delete` with `Limit` | only that many rows change. `Order` with `Limit` on a `DELETE` is an error, because CUBRID has no `DELETE ... ORDER BY`. So is `Limit` on a delete that also selects associations | [#107](https://github.com/cubrid-lab/gorm-cubrid/pull/107); on `c9eb7d2` the limit is dropped and every matching row changes |
 | Upsert | `ON DUPLICATE KEY UPDATE`, one statement for each row; unsupported forms are errors | live: `TestUpsert`; offline: `TestOnConflictUnsupportedForms` |
 | `clause.Returning` | CUBRID has no `RETURNING`. Target: an error. Today the clause is ignored and the destination stays empty | observed, see section 7 |
 | `NULL` and an empty string | stay different | live: `TestMigratorOperationsChangeTheCatalog` (#108) |
