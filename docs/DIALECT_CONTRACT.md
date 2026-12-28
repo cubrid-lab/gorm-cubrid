@@ -2,7 +2,7 @@
 
 **Status:** Proposed. Merging this page accepts it as the target for the 0.x line; it changes no code. Section 5 is the exception: whether this repository goes on next to the driver's dialect is an open maintainer decision, and merging the page does not make it. Parent: [#44](https://github.com/cubrid-lab/gorm-cubrid/issues/44), which stays open. It covers [#50](https://github.com/cubrid-lab/gorm-cubrid/issues/50) (query clauses), [#51](https://github.com/cubrid-lab/gorm-cubrid/issues/51) (writes and transactions), [#52](https://github.com/cubrid-lab/gorm-cubrid/issues/52) (schema lookup and migration), [#53](https://github.com/cubrid-lab/gorm-cubrid/issues/53) (the two dialects) and [#54](https://github.com/cubrid-lab/gorm-cubrid/issues/54) (verification).
 
-The behavior in the tables was observed on CUBRID 11.4.7 with GORM v1.31.2, cubrid-go v0.3.0 and this repository at `c9eb7d2`, connected as the table owner. Nothing here was run on another server version.
+The behavior in the tables was observed on CUBRID 11.4.7 with GORM v1.31.2, cubrid-go v0.3.0 and this repository at `c9eb7d2`, connected as the table owner. Nothing here was run on another server version, except the catalog columns that section 4 names for 10.2, 11.0 and 11.2.
 
 - **Live** names a test in `integration/` that checks the case on a server. CI runs those tests on CUBRID 11.4. Tests marked (#108) are in [#108](https://github.com/cubrid-lab/gorm-cubrid/pull/108).
 - **Offline** names a test that checks only the generated SQL or uses a fake driver.
@@ -27,10 +27,11 @@ The dialect holds no connection state. It uses only these public GORM extension 
 | `ClauseBuilders` | `LIMIT`, `ON CONFLICT`, `FOR`. A builder that the application sets in `gorm.Config` wins |
 | `callbacks.Config` | which clauses an `UPDATE` or `DELETE` may contain |
 | `Callback().Create().Replace("gorm:create", ...)` | one statement for each row of an upsert |
+| `Callback().Delete().Before("gorm:delete_before_associations")` ([#107](https://github.com/cubrid-lab/gorm-cubrid/pull/107)) | refuses a delete with a limit or an offset that cannot be honored, before its associations are deleted |
 | `gorm.SavePointerDialectorInterface`, `gorm.ErrorTranslator` | savepoints; `ErrDuplicatedKey`, `ErrForeignKeyViolated` |
 | `migrator.Migrator` | embedded; overridden where the catalog or the DDL differs |
 
-Two of them depend on GORM internals: the callback name `gorm:create` and the clause names in `callbacks.Config`. A GORM upgrade must run the live suite before it is merged.
+Three of them depend on GORM internals: the callback names `gorm:create` and `gorm:delete_before_associations`, and the clause names in `callbacks.Config`. A GORM upgrade must run the live suite before it is merged.
 
 ## 2. Query clauses
 
@@ -75,7 +76,7 @@ First test cases for the rows that are only observed:
 | Explicit ID in an `AUTO_INCREMENT` column | stored, but the counter does **not** move. After an insert with ID 1000 the next generated ID was 13, so the counter can later meet that row and fail with a duplicate key | observed |
 | `Update` | `RowsAffected` counts matched rows, also when the value did not change | observed |
 | `Update` or `Delete` without a condition | `gorm.ErrMissingWhereClause`; nothing is sent | observed |
-| `Update` or `Delete` with `Limit` | only that many rows change. `Order` with `Limit` on a `DELETE` is an error, because CUBRID has no `DELETE ... ORDER BY`. So is `Limit` on a delete that also selects associations | [#107](https://github.com/cubrid-lab/gorm-cubrid/pull/107); on `c9eb7d2` the limit is dropped and every matching row changes |
+| `Update` or `Delete` with `Limit` | only that many rows change. `Order` with `Limit` on a `DELETE` is an error, because CUBRID has no `DELETE ... ORDER BY`. So are `Offset` on either, and `Limit` on a delete that also selects associations | [#107](https://github.com/cubrid-lab/gorm-cubrid/pull/107); on `c9eb7d2` the limit is dropped and every matching row changes |
 | Upsert | `ON DUPLICATE KEY UPDATE`, one statement for each row; unsupported forms are errors | live: `TestUpsert`; offline: `TestOnConflictUnsupportedForms` |
 | `clause.Returning` | CUBRID has no `RETURNING`. Target: an error. Today the clause is ignored and the destination stays empty | observed, see section 7 |
 | `NULL` and an empty string | stay different | live: `TestMigratorOperationsChangeTheCatalog` (#108) |
@@ -119,7 +120,7 @@ CUBRID has no `information_schema`.
 | `ColumnTypes` | `SHOW COLUMNS` | type, length, precision, nullable, default, key |
 | `GetIndexes`, `TableType` | none | `not support` error from GORM |
 
-The owner condition needs `db_class.owner_name` as in CUBRID 11.2 and later. Older versions are not supported by the lookup.
+The owner condition needs `db_attribute.owner_name` and `db_index.owner_name`, which CUBRID 11.2 and later have. On 10.2 and 11.0 only `db_class` has that column, so `GetTables` and `HasTable` work, but `HasColumn`, `HasIndex` and `HasConstraint` fail. Those versions are not supported by the lookup.
 
 A lookup that fails is logged, and `Has*` returns `false` because its signature has no error. `AutoMigrate` then tries to create an object that may exist; the server refuses a duplicate, so no data is lost. Evidence: `TestCatalogLookupFailureIsReported` and `TestCatalogLookupsUseCubridCatalogAndOwner`, both offline.
 
