@@ -10,10 +10,11 @@ tests with read-only permissions.
 The canonical body is the reviewed `docs/releases/vX.Y.Z.md` file, byte for
 byte. The tool refuses a file that fails `scripts/release_notes_quality.py`.
 
-**Temporary tool record.** Owner: the repository maintainers. Local history:
-the change that added it is #83, and the cleanup audit is #48. Review it when Release descriptions no longer need correcting after they
-are published. If it is removed, keep the notes under `docs/releases/` and
-`scripts/release_notes_quality.py` with its tests: the release process uses them.
+**Temporary tool record.** Owner: the repository maintainers. It was added in
+#83, and the cleanup audit is #48. Review it when published Release
+descriptions no longer need correcting. If it is removed, keep the notes under
+`docs/releases/` and `scripts/release_notes_quality.py` with its tests: the
+release process uses them.
 
 ## Read-only inspection
 
