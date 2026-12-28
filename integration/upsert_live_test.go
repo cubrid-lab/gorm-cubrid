@@ -92,7 +92,8 @@ type vPet struct {
 // differ.
 func TestAssociationSaveOfSeveralParents(t *testing.T) {
 	db := open(t)
-	drop := func() { _ = db.Migrator().DropTable(&vPet{}, &vOwner{}) }
+	// DropTable goes from the last model to the first, so the child comes last.
+	drop := func() { _ = db.Migrator().DropTable(&vOwner{}, &vPet{}) }
 	drop()
 	if err := db.AutoMigrate(&vOwner{}, &vPet{}); err != nil {
 		t.Fatalf("AutoMigrate: %v", err)
