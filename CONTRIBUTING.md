@@ -85,7 +85,7 @@ Live tests are in `integration/`, a separate Go module so that the `cubrid-go` d
 make test-integration
 ```
 
-CI runs them on every pull request and push to `main` against `cubrid/cubrid:11.4`. They cover a real query, `AutoMigrate` creating one table, create/read/update/delete, and transaction commit and rollback. That does not validate other GORM features or other CUBRID versions.
+CI runs them against `cubrid/cubrid:11.4` on every push to `main` and on every pull request to `main` that changes more than the documentation files listed in [`scripts/ci_scope.py`](scripts/ci_scope.py). That does not validate GORM features without a test there, or other CUBRID versions.
 
 ## Code Style
 
