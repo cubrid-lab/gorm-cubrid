@@ -110,7 +110,10 @@ func (dialector Dialector) Initialize(db *gorm.DB) (err error) {
 	// so a statement limited to one row would change every matching row.
 	callbacks.RegisterDefaultCallbacks(db, &callbacks.Config{
 		UpdateClauses: []string{"UPDATE", "SET", "WHERE", "ORDER BY", "LIMIT"},
-		DeleteClauses: []string{"DELETE", "FROM", "WHERE", "LIMIT"},
+		// The server refuses DELETE ... ORDER BY. The clause is in this list so
+		// that an ordered, limited delete can never run without its order;
+		// checkLimitedDelete takes an order without a limit out again.
+		DeleteClauses: []string{"DELETE", "FROM", "WHERE", "ORDER BY", "LIMIT"},
 	})
 	// Keep a builder the caller set in gorm.Config.ClauseBuilders.
 	if _, ok := db.ClauseBuilders["LIMIT"]; !ok {
@@ -167,7 +170,11 @@ func checkLimitedDelete(db *gorm.DB) {
 	stmt := db.Statement
 	limit, ok := stmt.Clauses["LIMIT"].Expression.(clause.Limit)
 	limited, skips := limit.Limit != nil && *limit.Limit >= 0, limit.Offset > 0
-	if !ok || !limited && !skips || db.Error != nil {
+	if db.Error != nil {
+		return
+	}
+	if !ok || !limited && !skips {
+		delete(stmt.Clauses, "ORDER BY")
 		return
 	}
 	if skips {
@@ -195,6 +202,9 @@ func checkLimitedDelete(db *gorm.DB) {
 // does, or only add a condition, which leaves it a DELETE. To tell them apart,
 // they are applied to a copy of the statement with an empty model, and the SQL
 // they build decides. Nothing is sent and the caller's model does not change.
+// A field type that decides by the value of the model can still be taken for a
+// soft delete and send a DELETE. That one keeps its ORDER BY, so the server
+// refuses it.
 func isSoftDelete(db *gorm.DB) bool {
 	parsed := db.Statement.Schema
 	if parsed == nil || len(parsed.DeleteClauses) == 0 || db.Statement.Unscoped {
@@ -207,7 +217,13 @@ func isSoftDelete(db *gorm.DB) bool {
 	for _, c := range parsed.DeleteClauses {
 		stmt.AddClause(c)
 	}
-	return strings.HasPrefix(stmt.SQL.String(), "UPDATE")
+	// The field can put a comment or a hint in front.
+	built := strings.TrimSpace(stmt.SQL.String())
+	for strings.HasPrefix(built, "/*") {
+		_, rest, _ := strings.Cut(built, "*/")
+		built = strings.TrimSpace(rest)
+	}
+	return strings.HasPrefix(built, "UPDATE")
 }
 
 // buildLimitClause renders GORM's LIMIT clause. CUBRID rejects a bare

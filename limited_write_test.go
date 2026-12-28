@@ -63,6 +63,31 @@ func (scopeClause) ModifyStatement(stmt *gorm.Statement) {
 	stmt.AddClause(clause.Where{Exprs: []clause.Expression{clause.Expr{SQL: "scope_id = 7"}}})
 }
 
+// archivedFlag marks a row as archived, and deletes it for good when the given
+// model is archived already. mark builds the UPDATE, with a comment in front.
+type archivedFlag bool
+
+func (archivedFlag) DeleteClauses(*schema.Field) []clause.Interface {
+	return []clause.Interface{archiveClause{}}
+}
+
+type archiveClause struct{ clause.Where }
+
+func (archiveClause) Name() string { return "" }
+func (archiveClause) ModifyStatement(stmt *gorm.Statement) {
+	if stmt.SQL.Len() == 0 && !stmt.ReflectValue.FieldByName("Archived").Bool() {
+		stmt.WriteString("/* archive */ ")
+		stmt.AddClauseIfNotExists(clause.Update{})
+		stmt.AddClause(clause.Set{{Column: clause.Column{Name: "archived"}, Value: 1}})
+		stmt.Build("UPDATE", "SET", "WHERE", "ORDER BY", "LIMIT")
+	}
+}
+
+type limitedArchivedRow struct {
+	ID       int
+	Archived archivedFlag
+}
+
 type limitedTenantRow struct {
 	ID       int
 	TenantID tenantID
@@ -123,6 +148,11 @@ func TestLimitAndOrderOnUpdateAndDelete(t *testing.T) {
 			"DELETE FROM `limited_rows` WHERE name = ?"},
 		"delete limit, added condition": {where().Limit(2).Delete(&limitedScopedRow{}),
 			"DELETE FROM `limited_scoped_rows` WHERE name = ? AND scope_id = 7 LIMIT ?"},
+		"soft delete with a comment, order and limit": {where().Order("id").Limit(2).Delete(&limitedArchivedRow{}),
+			"/* archive */ UPDATE `limited_archived_rows` SET `archived`=? WHERE name = ? ORDER BY id LIMIT ?"},
+		// The server refuses this one: it has no DELETE ... ORDER BY.
+		"real delete that was taken for a soft delete": {where().Order("id").Limit(2).Delete(&limitedArchivedRow{Archived: true}),
+			"DELETE FROM `limited_archived_rows` WHERE name = ? ORDER BY id LIMIT ?"},
 	} {
 		if tc.tx.Error != nil {
 			t.Errorf("%s: %v", name, tc.tx.Error)

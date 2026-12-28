@@ -141,3 +141,62 @@ func TestLimitedDeleteWithAddedCondition(t *testing.T) {
 	}
 	check("Delete", "[2 4]")
 }
+
+// archivedFlag marks a row as archived, and deletes it for good when the given
+// model is archived already.
+type archivedFlag bool
+
+func (archivedFlag) DeleteClauses(*schema.Field) []clause.Interface {
+	return []clause.Interface{archiveClause{}}
+}
+
+type archiveClause struct{ clause.Where }
+
+func (archiveClause) Name() string { return "" }
+func (archiveClause) ModifyStatement(stmt *gorm.Statement) {
+	if stmt.SQL.Len() == 0 && !stmt.ReflectValue.FieldByName("Archived").Bool() {
+		stmt.WriteString("/* archive */ ")
+		stmt.AddClauseIfNotExists(clause.Update{})
+		stmt.AddClause(clause.Set{{Column: clause.Column{Name: "archived"}, Value: 1}})
+		stmt.Build("UPDATE", "SET", "WHERE", "ORDER BY", "LIMIT")
+	}
+}
+
+type archivedRow struct {
+	ID       int
+	Archived archivedFlag `gorm:"type:int"`
+}
+
+// The value of the model decides here between UPDATE and DELETE. The DELETE
+// must fail on the server instead of removing a row that the order did not ask for.
+func TestLimitedDeleteDecidedByTheModel(t *testing.T) {
+	db := open(t)
+	table := fmt.Sprintf("gorm_limited_archive_%d", time.Now().UnixNano())
+	if err := db.Table(table).AutoMigrate(&archivedRow{}); err != nil {
+		t.Fatalf("AutoMigrate: %v", err)
+	}
+	t.Cleanup(func() { db.Exec("DROP TABLE `" + table + "`") })
+	if err := db.Table(table).Create(&[]archivedRow{{ID: 1}, {ID: 2}, {ID: 3}}).Error; err != nil {
+		t.Fatal(err)
+	}
+	last := func() *gorm.DB { return db.Table(table).Where("id > ?", 0).Order("id DESC").Limit(1) }
+
+	if err := last().Delete(&archivedRow{Archived: true}).Error; err == nil {
+		t.Error("ordered Delete with a limit returned no error")
+	}
+	var rows int64
+	if err := db.Table(table).Count(&rows).Error; err != nil || rows != 3 {
+		t.Fatalf("after the refused Delete: %d rows, error %v; want 3", rows, err)
+	}
+
+	if err := last().Delete(&archivedRow{}).Error; err != nil {
+		t.Fatalf("soft delete: %v", err)
+	}
+	var archived []int
+	if err := db.Table(table).Where("archived = 1").Pluck("id", &archived).Error; err != nil {
+		t.Fatal(err)
+	}
+	if len(archived) != 1 || archived[0] != 3 {
+		t.Fatalf("archived rows %v, want [3]", archived)
+	}
+}
