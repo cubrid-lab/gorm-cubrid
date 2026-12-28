@@ -4,6 +4,7 @@ package integration
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -80,8 +81,8 @@ func TestQueryClausesSelectTheRightRows(t *testing.T) {
 	}
 }
 
-// A lock that CUBRID does not have must fail and return no row; running the
-// query without the lock would hide the problem.
+// The dialect must refuse a lock that CUBRID does not have, and return no row.
+// The server would refuse it too, so the text shows who did.
 func TestUnsupportedLockReturnsNoRows(t *testing.T) {
 	db := open(t)
 	table := queryTable(t, db)
@@ -90,7 +91,8 @@ func TestUnsupportedLockReturnsNoRows(t *testing.T) {
 		{Strength: clause.LockingStrengthUpdate, Options: clause.LockingOptionsNoWait},
 	} {
 		var rows []queryRow
-		if err := db.Table(table).Clauses(lock).Find(&rows).Error; err == nil || len(rows) != 0 {
+		err := db.Table(table).Clauses(lock).Find(&rows).Error
+		if err == nil || !strings.Contains(err.Error(), "cubrid: unsupported locking clause") || len(rows) != 0 {
 			t.Errorf("%v: error %v, %d rows", lock, err, len(rows))
 		}
 	}
