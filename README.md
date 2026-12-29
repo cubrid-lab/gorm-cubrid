@@ -18,6 +18,8 @@
 
 CUBRID database driver for [GORM](https://gorm.io/).
 
+> **Maintenance only.** This package gets bug fixes and compatibility updates. New GORM features are developed in [`cubrid-go/dialector`](https://github.com/cubrid-lab/cubrid-go/tree/main/dialector). [Two dialects](docs/DIALECT_CONTRACT.md#5-two-dialects) compares them and says how to change the import.
+
 ```mermaid
 flowchart TD
     A[Application] --> B[GORM]
@@ -272,8 +274,9 @@ use `Rows()` to receive the error.
 
 Upserts of structs are sent one row per statement, so a batch or an association
 save costs one round trip per row. With `SkipDefaultTransaction`, a failing row
-leaves the earlier ones written. A row that turns out to be a duplicate keeps a
-zero primary key.
+leaves the earlier ones written. After an error, `RowsAffected` does not count the
+row that failed, but it does count the earlier ones, also when the transaction has
+undone them. A row that turns out to be a duplicate keeps a zero primary key.
 
 ## Notes
 
@@ -296,6 +299,8 @@ Use the [development setup guide](docs/DEVELOPMENT_SETUP.md) for the actual lang
 |:--------|:------------|
 | [cubrid-go](https://github.com/cubrid-lab/cubrid-go) | database/sql driver + GORM dialector |
 | [gorm-cubrid](https://github.com/cubrid-lab/gorm-cubrid) | GORM dialect for CUBRID (this package) |
+
+New GORM work happens in the driver repository's dialect; this package gets maintenance only. The two map some types differently, so use one of them for migrations: see [Two dialects](docs/DIALECT_CONTRACT.md#5-two-dialects).
 
 ## Roadmap
 
