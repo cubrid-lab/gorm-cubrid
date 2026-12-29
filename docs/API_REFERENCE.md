@@ -144,7 +144,7 @@ Sends `ROLLBACK TO SAVEPOINT name`. GORM calls it for `tx.RollbackTo(name)` and 
 
 - **The context has ended:** the rollback is still sent. It has 30 seconds after the end of the context.
 - **The rollback fails**, for example because the server refuses the name or the connection is lost: the work is still in the transaction, so `RollbackTo` rolls back the whole transaction. This also ends the transaction of an explicit `tx.RollbackTo(name)`. A later commit returns an error that wraps `sql.ErrTxDone`. GORM does not return the error of the rollback in a nested `db.Transaction`.
-- **The rollback of the whole transaction fails too, or gets no answer within 30 seconds:** the error says that it `is not confirmed`. A later commit is still refused, but it is not known whether the server has undone the work. Without an answer, the connection stays in use until the driver returns, and the server can hold the locks of the transaction. This case is tested only offline, with a stand-in for the driver.
+- **The rollback of the whole transaction fails too, or gets no answer within 30 seconds:** the error says that it `is not confirmed`. A later commit is still refused (by `database/sql`; a connection pool of your own must do that itself), but it is not known whether the server has undone the work. Without an answer, the connection stays in use until the driver returns, and the server can hold the locks of the transaction. This case is tested only offline, with a stand-in for the driver.
 - **The transaction failed to start or has ended:** nothing is sent. The error is the one of `Begin`, or `sql.ErrTxDone`.
 
 ### `Translate(err error) error`
