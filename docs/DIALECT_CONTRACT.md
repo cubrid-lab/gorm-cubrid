@@ -225,7 +225,7 @@ A test counts as evidence for a version only if it ran SQL on that version and a
 | CRUD | generated ID, `RowsAffected`, read back, not found | live | blocks |
 | Batch insert | every ID in the slice equals the ID in the table; one bad row stores none | live in #108 | blocks |
 | Update and delete | only the rows that match, with and without `Limit` | live in #107 | blocks |
-| Query clauses | the rows of section 2 with fixed data | live, except what section 2 marks as observed | blocks for wrong rows, warns for a clear error |
+| Query clauses | the rows of section 2 with fixed data | live, except the rows of section 2 that name no live test | blocks for wrong rows, warns for a clear error |
 | Associations | belongs to, has many, many to many, with `Preload` and `Joins` | live | blocks |
 | Unsupported clauses | an error, and the table is unchanged | locks live in #108, upsert live, the rest offline | blocks |
 | Types | each documented column type, `NULL`, smallest and largest value | live, except `BLOB` and `CLOB` ([cubrid-go #115](https://github.com/cubrid-lab/cubrid-go/issues/115)) and `bool` and unsigned integers without a `type` tag ([#75](https://github.com/cubrid-lab/gorm-cubrid/issues/75)) | blocks for wrong values |
