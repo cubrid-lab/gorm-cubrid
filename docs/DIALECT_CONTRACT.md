@@ -238,7 +238,7 @@ A test counts as evidence for a version only if it ran SQL on that version and a
 | Outside consumer | an empty module runs `go get` for the candidate, compiles, migrates and runs one query | in the release preflight | blocks |
 | Both dialects in one program | compiles; each reads what the other wrote | missing | warns |
 | Oldest Go in `go.mod` | build and offline tests | in CI | blocks |
-| Other server versions | the live suite on 11.2 and 11.3 | 11.2 in the release preflight; 11.3 missing | warns; the README names only versions that passed |
+| Other server versions | the live suite on 11.2 and 11.3 | 11.2 in the release preflight; 11.3 missing | 11.2 blocks, 11.3 warns; the README names only versions that passed |
 
 A SQL string that looks right, a healthy container or a dry run is not evidence for a "blocks" row. A change that touches only documentation does not need these cases.
 
