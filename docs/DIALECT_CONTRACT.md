@@ -178,10 +178,9 @@ This confirms what the driver repository decided on 2026-12-10 ([cubrid-go #151]
 | Release state | only `v0.1.0`, under the old path `cubrid-labs`. `go get` without a version fails with a module path error; `@main` works | part of cubrid-go up to v0.3.0; a separate module on `main`, no tag yet |
 | Exported API | `Open`, `New(Config)`, `Dialector` (value), `Migrator`, `DefaultStringSize` | `Open`, `OpenDB`, `Dialector` (pointer), `Migrator` |
 | Driver import | the application imports the driver | the package imports it |
-| `clause.OnConflict` | `ON DUPLICATE KEY UPDATE` or an error | ignored: a plain `INSERT` |
-| `Offset` without `Limit`, `Limit` on `Update` and `Delete`, unsupported locks, savepoints, error translation | handled, see above | no special handling in the code. A `Limit` on an `Update` or `Delete` is dropped, so every matching row changes |
+| `gorm:"type:..."` tags, `clause.OnConflict`, `Limit` on writes, `Offset` without `Limit`, unsupported locks, savepoints, error translation | handled, see above | not all of them; the open ones are in [cubrid-go #191](https://github.com/cubrid-lab/cubrid-go/issues/191) |
 | `bool` | `TINYINT(1)`, refused by the server ([#75](https://github.com/cubrid-lab/gorm-cubrid/issues/75)) | `SMALLINT` |
-| Unsigned integers | the signed type of the same width (#75) | the next larger signed type |
+| Unsigned integers | the signed type of the same width (#75) | the next larger signed type; `uint` and `uint64` stay `BIGINT` |
 | Long strings | `CLOB` from size 65536 | `VARCHAR(n)`, `STRING` from 1073741823 |
 
 One program can import both. A program that opened both on the same table created and read rows through each.
@@ -210,7 +209,7 @@ import (
 import cubrid "github.com/cubrid-lab/cubrid-go/dialector"
 ```
 
-`cubrid.Open(dsn)` is the same in both. Replace `cubrid.New(cubrid.Config{Conn: db})` with `cubrid.OpenDB(db)`. Do not change yet if the application uses something that the table marks as missing there, above all `clause.OnConflict`, which that dialect ignores, and `Limit` on an `Update` or `Delete`, which it drops. Run `AutoMigrate` on a copy of the schema with SQL logging and read the DDL before using it on real data. To go back, restore the import. The data needs no change unless `AutoMigrate` altered a column in between.
+`cubrid.Open(dsn)` is the same in both. Replace `cubrid.New(cubrid.Config{Conn: db})` with `cubrid.OpenDB(db)`. Read [cubrid-go #191](https://github.com/cubrid-lab/cubrid-go/issues/191) first, and do not change yet if the application uses something that is still open there. A `type:` tag that the other dialect ignores, for example, gives new tables another schema without an error. Run `AutoMigrate` on a copy of the schema with SQL logging and read the DDL before using it on real data. To go back, restore the import. The data needs no change unless `AutoMigrate` altered a column in between.
 
 ## 6. Verification
 
@@ -236,10 +235,10 @@ A test counts as evidence for a version only if it ran SQL on that version and a
 | Failed migration | outside a transaction the earlier steps stay; inside, nothing stays | live in #108 | blocks |
 | Second `AutoMigrate` | no DDL | live for one model | blocks |
 | Concurrent use | several goroutines on one `*gorm.DB`, each with its own transaction | missing | warns |
-| Outside consumer | an empty module runs `go get` for the candidate, compiles, migrates and runs one query | missing | blocks |
+| Outside consumer | an empty module runs `go get` for the candidate, compiles, migrates and runs one query | in the release preflight | blocks |
 | Both dialects in one program | compiles; each reads what the other wrote | missing | warns |
 | Oldest Go in `go.mod` | build and offline tests | in CI | blocks |
-| Other server versions | the live suite on 11.2 and 11.3 | missing | warns; the README names only versions that passed |
+| Other server versions | the live suite on 11.2 and 11.3 | 11.2 in the release preflight; 11.3 missing | warns; the README names only versions that passed |
 
 A SQL string that looks right, a healthy container or a dry run is not evidence for a "blocks" row. A change that touches only documentation does not need these cases.
 

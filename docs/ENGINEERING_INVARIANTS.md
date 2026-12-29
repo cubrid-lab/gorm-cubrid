@@ -10,7 +10,7 @@ gorm-cubrid must verify its own published interface, negative and failure paths,
 
 ## GORM-specific invariants
 
-1. **Clear ownership:** `gorm-cubrid` is the GORM dialect and migrator, while `cubrid-go` provides the underlying `database/sql` connection. It must not duplicate the CAS protocol or create a second pool/transaction controller. Migrate consumers of `cubrid-go/dialector` deliberately, not by silently breaking imports.
+1. **Clear ownership:** `gorm-cubrid` is the GORM dialect and migrator, while `cubrid-go` provides the underlying `database/sql` connection. It must not duplicate the CAS protocol or create a second pool/transaction controller. A change between the two dialects is the user's choice; do not break imports silently.
 2. **No silent SQL feature loss:** current `cubrid-go/dialector` ignores `ON CONFLICT`; a GORM adapter must never discard unsupported SQL intent and report success. Verify behavior on *this* repo, not by assuming its separate implementation has the same bug. Supported conflict/update/default clauses must compile to actual CUBRID SQL.
 3. **DDL is data correctness:** check catalog views and real CUBRID transaction behavior; test schema creation, rollback, change, index, constraints and destructive migration safeguards. Do not inherit MySQL assumptions about DDL auto-commit. Preserve GORM model and schema compatibility for existing users.
 4. **Driver results:** `RowsAffected`, generated keys, NULL, 64-bit integer, precise NUMERIC, Unicode, dates and collections must reflect actual driver/CUBRID values. Never fabricate insert IDs from a generic count or convert an unsupported type to a misleading default.
