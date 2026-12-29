@@ -157,8 +157,9 @@ These work on CUBRID 11.4 and 11.2 with cubrid-go v0.3.0:
 - Transactions, and nested transactions through savepoints. When a nested one
   fails, only its work is undone, also when its context has ended. If the rollback
   to the savepoint fails, for example because the connection is lost, the dialect
-  rolls back the whole transaction, and the outer commit returns an error that
-  wraps `sql.ErrTxDone`. The same applies to your own `tx.RollbackTo(name)`: if the
+  rolls back the whole transaction. With a transaction of `database/sql`, the
+  outer commit then returns an error that wraps `sql.ErrTxDone`; a connection pool
+  of your own must refuse it itself. The same applies to your own `tx.RollbackTo(name)`: if the
   server refuses it, for example because no savepoint has this name, the
   transaction has ended. See
   [`RollbackTo`](docs/API_REFERENCE.md#rollbacktotx-gormdb-name-string-error)
