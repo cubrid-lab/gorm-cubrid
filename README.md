@@ -157,7 +157,8 @@ These work on CUBRID 11.4 and 11.2 with cubrid-go v0.3.0:
 - Transactions, and nested transactions through savepoints. When a nested one
   fails, only its work is undone, also when its context has ended. If the rollback
   to the savepoint fails, for example because the connection is lost, the whole
-  transaction is rolled back, and the outer commit returns `sql.ErrTxDone`
+  transaction is rolled back, and the outer commit returns an error that wraps
+  `sql.ErrTxDone`
 - Hooks. When `BeforeUpdate` replaces a value of `Update("name", ...)` or of a map,
   call `SetColumn("name", ...)` with the same key. With `"Name"` GORM assigns the
   column twice, and CUBRID refuses that with error -494
