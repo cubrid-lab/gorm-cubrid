@@ -2,7 +2,7 @@
 
 > **Status:** Proposed repository-specific engineering checklist, not evidence that existing tests pass.
 
-gorm-cubrid owns the Go GORM CUBRID dialector and migrator. Correctness requirements follow GORM public extension APIs, Go database/sql driver integration, CUBRID SQL/DDL, module compatibility, and real ORM migrations. Use this repository's implementation, public API, relevant live-CUBRID evidence and official CUBRID/JDBC results as appropriate; never assume that another language's driver or ORM test result establishes behavior here.
+gorm-cubrid is a Go GORM CUBRID dialector and migrator that gets maintenance only; new GORM work happens in `cubrid-go/dialector` ([Two dialects](DIALECT_CONTRACT.md#5-two-dialects)). Correctness requirements follow GORM public extension APIs, Go database/sql driver integration, CUBRID SQL/DDL, module compatibility, and real ORM migrations. Use this repository's implementation, public API, relevant live-CUBRID evidence and official CUBRID/JDBC results as appropriate; never assume that another language's driver or ORM test result establishes behavior here.
 
 ## Why this repository requires explicit evidence
 
