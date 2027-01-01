@@ -111,6 +111,22 @@ over assumptions from MySQL or another database.
 - `make vet`
 - `make test-integration` when integration paths are touched
 
+## Try it on a real CUBRID
+
+Before you change generated SQL, migrations, types or transactions, reproduce the current behavior on a real server. Run the same thing again after the change.
+
+```bash
+docker run -d --name gorm-cubrid-try -e CUBRID_DB=demodb -p 127.0.0.1:33000:33000 cubrid/cubrid:11.4
+until docker exec gorm-cubrid-try csql -u dba demodb -c "SELECT VERSION()"; do sleep 2; done
+```
+
+The second command waits until CUBRID answers. `make test-integration` uses this database by default. Use `csql` to run the SQL that GORM generates.
+
+- Show the person you work with the command, the CUBRID version and both results, and suggest that they run it themselves.
+- If Docker is not available, say that this was not run. Offline tests do not replace it.
+- Changes to documentation only do not need it.
+- Remove only containers that you started. An existing one may hold the person's data.
+
 ## Human-readable communication (all agents)
 
 Use this rule for text authored or edited by Codex, Claude Code, OpenCode,
