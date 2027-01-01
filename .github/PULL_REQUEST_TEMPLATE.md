@@ -22,9 +22,9 @@ pending. -->
 
 ## Validation
 
-<!-- Results of `go vet ./...` and `go test -race ./...`, and the checks you did not run and why.
-For a fix, name the test that failed before the change, or say why there is none. For SQL, migration
-or transaction changes, add the live result with the CUBRID, Go and cubrid-go versions; mocked tests
+<!-- Results of `make check` (fmt + vet + test), and the checks you did not run and why. For a fix,
+name the test that failed before the change, or say why there is none. For SQL, migration or
+transaction changes, add the live result with the CUBRID, Go and cubrid-go versions; mocked tests
 do not show it. See docs/ENGINEERING_INVARIANTS.md. -->
 
 -
