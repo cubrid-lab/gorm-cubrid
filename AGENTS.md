@@ -116,12 +116,13 @@ over assumptions from MySQL or another database.
 Before you change generated SQL, migrations, types or transactions, reproduce the current behavior on a real server. Run the same thing again after the change.
 
 ```bash
-docker run -d --name gorm-cubrid-try -e CUBRID_DB=demodb -p 127.0.0.1:33000:33000 cubrid/cubrid:11.4
-until docker exec gorm-cubrid-try csql -u dba demodb -c "SELECT VERSION()"; do sleep 2; done
+docker run -d --name gorm-cubrid-try -e CUBRID_DB=demodb -p 127.0.0.1:33000:33000 cubrid/cubrid:11.4 &&
+  for _ in $(seq 60); do docker exec gorm-cubrid-try csql -u dba demodb -c "SELECT VERSION()" && break; sleep 5; done
 ```
 
-The second command waits until CUBRID answers. `make test-integration` uses this database by default. Use `csql` to run the SQL that GORM generates.
+The loop waits up to five minutes. If no version appears, or Docker reports that the name or port is taken, stop and report it; do not test another server. Reproduce through GORM: `make test-integration` uses this database unless `CUBRID_DSN` names another one. Use `csql` to look at the generated SQL and the data.
 
+- Start both runs from the same data: use tables of your own, and recreate them in between.
 - Show the person you work with the command, the CUBRID version and both results, and suggest that they run it themselves.
 - If Docker is not available, say that this was not run. Offline tests do not replace it.
 - Changes to documentation only do not need it.
